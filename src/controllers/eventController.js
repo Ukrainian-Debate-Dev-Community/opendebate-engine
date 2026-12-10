@@ -1,9 +1,16 @@
 const { Op } = require("sequelize");
-const { Event, Organisation, Round, EventParticipant } = require("../models");
+const { Event, Organisation, Round, EventParticipant, Format } = require("../models");
 const AppError = require("../utils/AppError");
 const { paginate } = require("../utils/pagination");
 const { destroyOrArchive, restoreRecord } = require("../utils/lifecycle");
 const { roundRooms } = require("../utils/roundRooms");
+
+// a format from a request body by its code (BP, AUS, ...): its id, else 400
+const formatIdOf = async (code) => {
+  const format = await Format.findOne({ where: { code: String(code) } });
+  if (!format) throw new AppError(`Unknown format '${code}'.`, 400);
+  return format.id;
+};
 
 const checkEventAccess = async (req, res, next) => {
   try {
@@ -22,7 +29,7 @@ const checkEventAccess = async (req, res, next) => {
 
 const createEvent = async (req, res, next) => {
   try {
-    const { name, start_date, end_date, is_ranked } = req.body;
+    const { name, start_date, end_date, is_ranked, format } = req.body;
     const organisation_id = req.params.organisationId;
 
     if (!name || !organisation_id) {
@@ -36,6 +43,7 @@ const createEvent = async (req, res, next) => {
       end_date: end_date || null,
       status: "scheduled",
       is_ranked: is_ranked || false,
+      format_id: format === undefined || format === null ? null : await formatIdOf(format),
     });
 
     res.status(201).json({ status: "success", data: newEvent });
@@ -83,6 +91,7 @@ const listPublicEvents = async (req, res, next) => {
         "end_date",
         "status",
         "is_ranked",
+        "format_id",
       ],
       include: [{ model: Organisation, attributes: ["id", "name"] }],
       order: [["id", "ASC"]],
@@ -124,7 +133,7 @@ const getEventById = async (req, res, next) => {
 
 const updateEvent = async (req, res, next) => {
   try {
-    const { name, start_date, end_date, status, is_ranked } = req.body;
+    const { name, start_date, end_date, status, is_ranked, format } = req.body;
     const event = await Event.findByPk(req.params.eventId);
 
     if (!event) throw new AppError("Event not found.", 404);
@@ -138,6 +147,7 @@ const updateEvent = async (req, res, next) => {
     event.end_date = end_date !== undefined ? end_date : event.end_date;
     if (status) event.status = status;
     if (is_ranked !== undefined) event.is_ranked = is_ranked;
+    if (format !== undefined) event.format_id = format === null ? null : await formatIdOf(format);
 
     await event.save();
     res.status(200).json({ status: "success", data: event });

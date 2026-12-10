@@ -17,6 +17,7 @@ module.exports = (sequelize) => {
         },
       },
       is_ranked: { type: DataTypes.BOOLEAN, defaultValue: false },
+      format_id: { type: DataTypes.INTEGER, allowNull: true },
     },
     {
       tableName: "events",
@@ -30,6 +31,7 @@ module.exports = (sequelize) => {
 
   Event.associate = (models) => {
     Event.belongsTo(models.Organisation, { foreignKey: "organisation_id" });
+    Event.belongsTo(models.Format, { foreignKey: "format_id" });
     Event.hasMany(models.Round, {
       foreignKey: "event_id",
       onDelete: "RESTRICT",

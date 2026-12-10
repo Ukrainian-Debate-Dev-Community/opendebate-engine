@@ -166,6 +166,7 @@ describe("Event API Endpoints", () => {
       expect(res.body.status).toBe("success");
       expect(res.body.data.name).toBe("KPI 2026");
       expect(res.body.data.status).toBe("scheduled");
+      expect(res.body.data.is_ranked).toBe(true);
 
       standardEventId = res.body.data.id; // save for subsequent tests
     });
@@ -324,6 +325,32 @@ describe("Event API Endpoints", () => {
       expect(res.body.status).toBe("success");
       expect(res.body.data.status).toBe("in_progress");
       expect(res.body.data.is_ranked).toBe(false);
+    });
+
+    it("an unknown format is a 400; a format is set by its code", async () => {
+      const send = (body) =>
+        request(app)
+          .put(`/api/events/${standardEventId}`)
+          .set("Authorization", `Bearer ${ownerToken}`)
+          .send(body);
+
+      expect((await send({ format: "NOPE" })).statusCode).toEqual(400);
+
+      const { Format } = require("../src/models");
+      const format = await Format.create({
+        name: "Kind Test Format",
+        code: "KTF",
+        teams_per_room: 2,
+        speakers_per_team: 2,
+        score_min: 50,
+        score_max: 100,
+      });
+      const set = await send({ format: "KTF" });
+      expect(set.statusCode).toEqual(200);
+      expect(set.body.data.format_id).toBe(format.id);
+
+      const cleared = await send({ format: null });
+      expect(cleared.body.data.format_id).toBeNull();
     });
 
     it("should return 400 if the updated status is invalid", async () => {

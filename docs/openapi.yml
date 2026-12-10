@@ -623,6 +623,10 @@ paths:
                 start_date: { type: string, format: date, nullable: true }
                 end_date: { type: string, format: date, nullable: true }
                 is_ranked: { type: boolean }
+                format:
+                  type: string
+                  nullable: true
+                  description: The event's format by its code (BP, AUS); unknown codes are a 400
       responses:
         "201":
           description: The created event
@@ -672,6 +676,10 @@ paths:
                   type: string
                   enum: [scheduled, in_progress, completed]
                 is_ranked: { type: boolean }
+                format:
+                  type: string
+                  nullable: true
+                  description: The event's format by its code (BP, AUS); unknown codes are a 400
       responses:
         "200": { $ref: "#/components/responses/Success" }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1145,6 +1153,10 @@ paths:
                   description: Omit for a guest; a claim token is generated
                 display_name: { type: string }
                 role: { type: string, enum: [speaker, adjudicator] }
+                organisation_id:
+                  type: integer
+                  nullable: true
+                  description: The club the person represents at this event (null - independent); unknown ids are a 400
       responses:
         "201":
           description: >
@@ -1180,6 +1192,10 @@ paths:
               properties:
                 display_name: { type: string }
                 role: { type: string, enum: [speaker, adjudicator] }
+                organisation_id:
+                  type: integer
+                  nullable: true
+                  description: The club the person represents at this event (null - independent); unknown ids are a 400
       responses:
         "200":
           description: The updated participant
@@ -2159,6 +2175,7 @@ components:
             end_date: { type: string, format: date-time, nullable: true }
             status: { type: string, enum: [scheduled, in_progress, completed] }
             is_ranked: { type: boolean }
+            format_id: { type: integer, nullable: true }
         - $ref: "#/components/schemas/Archivable"
     Participant:
       allOf:
@@ -2170,6 +2187,7 @@ components:
             user_id: { type: integer, nullable: true }
             display_name: { type: string }
             role: { type: string, enum: [speaker, adjudicator] }
+            organisation_id: { type: integer, nullable: true }
             is_eliminated: { type: boolean }
             checked_in: { type: boolean }
             claim_token_used_at: { type: string, format: date-time, nullable: true }

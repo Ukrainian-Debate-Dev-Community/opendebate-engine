@@ -6,6 +6,7 @@ const {
   TeamMember,
   Room,
   RoomAdjudicator,
+  Organisation,
   sequelize,
 } = require("../models");
 const AppError = require("../utils/AppError");
@@ -13,10 +14,19 @@ const { paginate } = require("../utils/pagination");
 const { destroyOrArchive, restoreRecord } = require("../utils/lifecycle");
 const { hasEventPrivilege } = require("../middleware/authMiddleware");
 
+// the club a participant represents: an existing organisation's id, or
+// null for an independent; anything else is a 400
+const clubOf = async (organisation_id) => {
+  if (organisation_id === null) return null;
+  const club = await Organisation.findByPk(organisation_id);
+  if (!club) throw new AppError("Unknown organisation_id.", 400);
+  return club.id;
+};
+
 const addParticipant = async (req, res, next) => {
   try {
     const eventId = req.params.eventId;
-    let { user_id, display_name, role } = req.body;
+    let { user_id, display_name, role, organisation_id = null } = req.body;
     const callerId = req.user.id;
     const isAdmin = req.user.isAdmin;
 
@@ -76,6 +86,7 @@ const addParticipant = async (req, res, next) => {
       user_id: user_id || null,
       display_name,
       role,
+      organisation_id: await clubOf(organisation_id),
       claim_token_hash: claimTokenHash,
     });
 
@@ -110,7 +121,7 @@ const getEventParticipants = async (req, res, next) => {
 const updateParticipant = async (req, res, next) => {
   try {
     const { participantId } = req.params;
-    const { display_name, role } = req.body;
+    const { display_name, role, organisation_id } = req.body;
 
     const participant = await EventParticipant.findOne({
       where: { id: participantId, event_id: req.params.eventId },
@@ -121,6 +132,7 @@ const updateParticipant = async (req, res, next) => {
 
     if (display_name) participant.display_name = display_name;
     if (role) participant.role = role;
+    if (organisation_id !== undefined) participant.organisation_id = await clubOf(organisation_id);
 
     await participant.save();
 
