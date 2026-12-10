@@ -136,7 +136,7 @@ describe("Tournament Lifecycle Stress-Test", () => {
         .set("Authorization", `Bearer ${ownerToken}`)
         .send({
           name: "KPI 2026",
-          is_ranked: true,
+          kind: "tournament",
         });
 
       expect(res.statusCode).toEqual(201);

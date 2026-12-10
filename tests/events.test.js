@@ -159,13 +159,15 @@ describe("Event API Endpoints", () => {
           name: "KPI 2026",
           start_date: "2026-06-01",
           end_date: "2026-06-03",
-          is_ranked: true,
+          kind: "tournament",
         });
 
       expect(res.statusCode).toEqual(201);
       expect(res.body.status).toBe("success");
       expect(res.body.data.name).toBe("KPI 2026");
       expect(res.body.data.status).toBe("scheduled");
+      expect(res.body.data.kind).toBe("tournament");
+      expect(res.body.data).not.toHaveProperty("is_ranked");
 
       standardEventId = res.body.data.id; // save for subsequent tests
     });
@@ -318,12 +320,39 @@ describe("Event API Endpoints", () => {
       const res = await request(app)
         .put(`/api/events/${standardEventId}`)
         .set("Authorization", `Bearer ${ownerToken}`)
-        .send({ status: "in_progress", is_ranked: false });
+        .send({ status: "in_progress", kind: "spar" });
 
       expect(res.statusCode).toEqual(200);
       expect(res.body.status).toBe("success");
       expect(res.body.data.status).toBe("in_progress");
-      expect(res.body.data.is_ranked).toBe(false);
+      expect(res.body.data.kind).toBe("spar");
+    });
+
+    it("an unknown kind or format is a 400; a format is set by its code", async () => {
+      const send = (body) =>
+        request(app)
+          .put(`/api/events/${standardEventId}`)
+          .set("Authorization", `Bearer ${ownerToken}`)
+          .send(body);
+
+      expect((await send({ kind: "match" })).statusCode).toEqual(400);
+      expect((await send({ format: "NOPE" })).statusCode).toEqual(400);
+
+      const { Format } = require("../src/models");
+      const format = await Format.create({
+        name: "Kind Test Format",
+        code: "KTF",
+        teams_per_room: 2,
+        speakers_per_team: 2,
+        score_min: 50,
+        score_max: 100,
+      });
+      const set = await send({ format: "KTF" });
+      expect(set.statusCode).toEqual(200);
+      expect(set.body.data.format_id).toBe(format.id);
+
+      const cleared = await send({ format: null });
+      expect(cleared.body.data.format_id).toBeNull();
     });
 
     it("should return 400 if the updated status is invalid", async () => {

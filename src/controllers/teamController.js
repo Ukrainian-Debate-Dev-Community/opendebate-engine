@@ -7,6 +7,7 @@ const {
   RoomSpeaker,
   RoomTeam,
   Format,
+  Organisation,
   sequelize,
 } = require("../models");
 const { Op } = require("sequelize");
@@ -23,6 +24,7 @@ const createTeam = async (req, res, next) => {
       participant_ids,
       is_temporary = false,
       is_swing = false,
+      organisation_id = null,
     } = req.body;
     // participant_ids expects an array [first_id, second_id ... ], could be duplicates (iron-person)
 
@@ -40,6 +42,12 @@ const createTeam = async (req, res, next) => {
 
     const event = await Event.findByPk(eventId, { transaction });
     if (!event) throw new AppError("Event not found.", 404);
+
+    // the club the team represents, if any, must exist
+    if (organisation_id !== null) {
+      const club = await Organisation.findByPk(organisation_id, { transaction });
+      if (!club) throw new AppError("Unknown organisation_id.", 400);
+    }
 
     const uniqueParticipantIds = [...new Set(participant_ids)];
 
@@ -92,6 +100,7 @@ const createTeam = async (req, res, next) => {
         is_temporary,
         is_swing: is_swing === true,
         is_eliminated: false,
+        organisation_id,
       },
       { transaction },
     );

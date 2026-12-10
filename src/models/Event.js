@@ -16,7 +16,14 @@ module.exports = (sequelize) => {
           isIn: [["scheduled", "in_progress", "completed"]],
         },
       },
-      is_ranked: { type: DataTypes.BOOLEAN, defaultValue: false },
+      // spar | tournament; a tournament is the rated kind
+      kind: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: "spar",
+        validate: { isIn: [["spar", "tournament"]] },
+      },
+      format_id: { type: DataTypes.INTEGER, allowNull: true },
     },
     {
       tableName: "events",
@@ -30,6 +37,7 @@ module.exports = (sequelize) => {
 
   Event.associate = (models) => {
     Event.belongsTo(models.Organisation, { foreignKey: "organisation_id" });
+    Event.belongsTo(models.Format, { foreignKey: "format_id" });
     Event.hasMany(models.Round, {
       foreignKey: "event_id",
       onDelete: "RESTRICT",
