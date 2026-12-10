@@ -6,7 +6,7 @@ module.exports = (sequelize) => {
     {
       id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
       event_id: { type: DataTypes.INTEGER, allowNull: false },
-      // the club a team represents (a tournament's teams); null in a spar
+      // the club a team represents; null when it represents no other
       organisation_id: { type: DataTypes.INTEGER, allowNull: true },
       name: { type: DataTypes.STRING(120), allowNull: false },
       is_temporary: { type: DataTypes.BOOLEAN, defaultValue: false },

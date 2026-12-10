@@ -25,7 +25,7 @@ describe("GET /api/events (public listing)", () => {
       start_date: "2026-06-01",
       end_date: "2026-06-03",
       status: "scheduled",
-      kind: "tournament",
+      is_ranked: true,
     });
     scheduledEventId = scheduledEvent.id;
 
@@ -77,7 +77,7 @@ describe("GET /api/events (public listing)", () => {
       id: scheduledEventId,
       name: "Spring Open",
       status: "scheduled",
-      kind: "tournament",
+      is_ranked: true,
       Organisation: { id: orgAId, name: "Public Org A" },
     });
     expect(event.start_date).toBeDefined();
@@ -112,14 +112,6 @@ describe("GET /api/events (public listing)", () => {
     expect(res.statusCode).toEqual(200);
     expect(res.body.data.length).toEqual(1);
     expect(res.body.data[0].id).toEqual(inProgressEventId);
-  });
-
-  it("filters by kind; an unknown kind is a 400", async () => {
-    const res = await request(app).get("/api/events?kind=tournament");
-
-    expect(res.statusCode).toEqual(200);
-    expect(res.body.data.map((e) => e.id)).toEqual([scheduledEventId]);
-    expect((await request(app).get("/api/events?kind=match")).statusCode).toEqual(400);
   });
 
   it("returns 400 for an invalid status", async () => {

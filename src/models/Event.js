@@ -16,13 +16,7 @@ module.exports = (sequelize) => {
           isIn: [["scheduled", "in_progress", "completed"]],
         },
       },
-      // spar | tournament; a tournament is the rated kind
-      kind: {
-        type: DataTypes.STRING(20),
-        allowNull: false,
-        defaultValue: "spar",
-        validate: { isIn: [["spar", "tournament"]] },
-      },
+      is_ranked: { type: DataTypes.BOOLEAN, defaultValue: false },
       format_id: { type: DataTypes.INTEGER, allowNull: true },
     },
     {
