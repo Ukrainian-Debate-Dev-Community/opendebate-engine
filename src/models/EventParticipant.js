@@ -1,4 +1,4 @@
-const { DataTypes } = require("sequelize");
+const { DataTypes, Op } = require("sequelize");
 
 module.exports = (sequelize) => {
   const EventParticipant = sequelize.define(
@@ -27,6 +27,15 @@ module.exports = (sequelize) => {
       timestamps: true,
       createdAt: "created_at",
       updatedAt: "updated_at",
+      // one live place per person per event (guests' places have no user_id)
+      indexes: [
+        {
+          name: "unique_live_participant_per_event",
+          unique: true,
+          fields: ["event_id", "user_id"],
+          where: { user_id: { [Op.ne]: null }, archived_at: null },
+        },
+      ],
     },
   );
 
