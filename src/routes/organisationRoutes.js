@@ -6,7 +6,7 @@ const standingsController = require("../controllers/standingsController");
 const {
   verifyToken,
   restrictToAdmin,
-  restrictToOwnOrg,
+  allow,
 } = require("../middleware/authMiddleware");
 
 router.use(verifyToken);
@@ -28,7 +28,7 @@ router.get(
 router.post("/", restrictToAdmin, orgController.createOrganisation);
 router.put(
   "/:organisationId",
-  restrictToOwnOrg,
+  allow("organisation.manage"),
   orgController.updateOrganisation,
 );
 router.delete(
@@ -44,7 +44,7 @@ router.patch(
 
 router.post(
   "/:organisationId/owners",
-  restrictToOwnOrg,
+  restrictToAdmin,
   orgController.addOwner,
 );
 router.delete(

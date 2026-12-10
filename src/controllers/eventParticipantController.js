@@ -12,7 +12,7 @@ const {
 const AppError = require("../utils/AppError");
 const { paginate } = require("../utils/pagination");
 const { destroyOrArchive, restoreRecord } = require("../utils/lifecycle");
-const { hasEventPrivilege } = require("../middleware/authMiddleware");
+const { can } = require("../middleware/authMiddleware");
 
 // the club a participant represents: an existing organisation's id, or
 // null for an independent; anything else is a 400
@@ -28,18 +28,13 @@ const addParticipant = async (req, res, next) => {
     const eventId = req.params.eventId;
     let { user_id, display_name, role, organisation_id = null } = req.body;
     const callerId = req.user.id;
-    const isAdmin = req.user.isAdmin;
 
     if (!display_name || !role) {
       throw new AppError("Display name and role are required.", 400);
     }
 
     // determine if the caller has any privileges for this event
-    const isPrivileged = await hasEventPrivilege(
-      callerId,
-      isAdmin,
-      Number(eventId),
-    );
+    const isPrivileged = await can(req.user, "participants.manage", { eventId: Number(eventId) });
 
     if (!isPrivileged) {
       // if a standard user tries to register someone else, block it
@@ -217,11 +212,7 @@ const updateCheckIn = async (req, res, next) => {
     if (!participant)
       throw new AppError("Participant not found in this event.", 404);
 
-    const isPrivileged = await hasEventPrivilege(
-      req.user.id,
-      req.user.isAdmin,
-      Number(eventId),
-    );
+    const isPrivileged = await can(req.user, "participants.manage", { eventId: Number(eventId) });
     const isSelf = participant.user_id === req.user.id;
 
     if (!isPrivileged && !isSelf) {

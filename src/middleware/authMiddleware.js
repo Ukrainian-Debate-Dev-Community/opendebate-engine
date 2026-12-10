@@ -1,18 +1,18 @@
 const jwt = require("jsonwebtoken");
+const { Op } = require("sequelize");
 const {
   User,
-  Event,
   Room,
   Round,
   Team,
   Motion,
-  Owner,
-  Organisation,
-  Organizer,
+  Grant,
   RoomAdjudicator,
   EventParticipant,
+  sequelize,
 } = require("../models");
 const AppError = require("../utils/AppError");
+const { allows, ACTIONS } = require("../auth/permissions");
 
 // base Authenticator
 const verifyToken = async (req, res, next) => {
@@ -58,17 +58,28 @@ const verifyToken = async (req, res, next) => {
   }
 };
 
+// an admin: the client's admin claim, or an instance admin grant
+const isAdmin = async (user) => {
+  if (user.isAdmin) return true;
+  const grant = await Grant.findOne({
+    where: { subject: user.id, scope: "instance", role: "admin" },
+    attributes: ["id"],
+  });
+  if (grant) user.isAdmin = true;
+  return Boolean(grant);
+};
+
 // Admin strict
-const restrictToAdmin = (req, res, next) => {
-  if (!req.user.isAdmin) {
-    return next(
-      new AppError(
-        "You do not have permission to perform this action. Admin required.",
-        403,
-      ),
+const restrictToAdmin = async (req, res, next) => {
+  try {
+    if (await isAdmin(req.user)) return next();
+    throw new AppError(
+      "You do not have permission to perform this action. Admin required.",
+      403,
     );
+  } catch (error) {
+    next(error);
   }
-  next();
 };
 
 // shared resolver — walks the available route params to the owning event.
@@ -104,116 +115,139 @@ const resolveEventId = async (req) => {
     );
     if (!participant) throw new AppError("Participant not found.", 404);
     eventId = participant.event_id;
-  } else if (!eventId && req.params.organizerId) {
-    const organizer = await Organizer.findByPk(req.params.organizerId);
-    if (!organizer) throw new AppError("Organizer not found.", 404);
-    eventId = organizer.event_id;
   }
 
   req._resolvedEventId = eventId;
   return eventId;
 };
 
-// shared role check — admin OR owner-of-event-org OR organiser-of-event.
-const hasEventPrivilege = async (userId, isAdmin, eventId) => {
-  if (isAdmin) return true;
-  if (!eventId) return false;
+// A person's roles here: their event, organisation and instance grants
+// in one indexed query. null when the event (or organisation) does not
+// exist; archived ones count.
+const eventRoles = async (subject, eventId) => {
+  const [rows] = await sequelize.query(
+    `SELECT ARRAY(
+       SELECT g.role FROM grants g
+       WHERE g.subject = :subject AND (
+         g.scope = 'instance'
+         OR (g.scope = 'organisation' AND g.scope_id = e.organisation_id)
+         OR (g.scope = 'event' AND g.scope_id = e.id))
+     ) AS roles
+     FROM events e WHERE e.id = :eventId`,
+    { replacements: { subject, eventId } },
+  );
+  return rows.length ? rows[0].roles : null;
+};
 
-  const event = await Event.findByPk(eventId, { paranoid: false });
-  if (!event) throw new AppError("Event not found.", 404);
+const organisationRoles = async (subject, organisationId) => {
+  const [rows] = await sequelize.query(
+    `SELECT ARRAY(
+       SELECT g.role FROM grants g
+       WHERE g.subject = :subject AND (
+         g.scope = 'instance'
+         OR (g.scope = 'organisation' AND g.scope_id = o.id))
+     ) AS roles
+     FROM organisations o WHERE o.id = :organisationId`,
+    { replacements: { subject, organisationId } },
+  );
+  return rows.length ? rows[0].roles : null;
+};
 
-  const isOwner = await Owner.findOne({
-    where: { user_id: userId, organisation_id: event.organisation_id },
-  });
-  if (isOwner) return true;
+// May this person take the action on this event (or organisation)? The
+// admin claim passes everything; otherwise the permission matrix reads
+// their grants. An unknown event or organisation is a 404.
+const can = async (user, action, { eventId, organisationId } = {}) => {
+  if (!ACTIONS[action]) throw new Error(`Unknown action '${action}'.`);
+  if (user.isAdmin) return true;
 
-  const isOrganizer = await Organizer.findOne({
-    where: { user_id: userId, event_id: eventId },
-  });
-  if (isOrganizer) return true;
-
+  if (eventId) {
+    const roles = await eventRoles(user.id, Number(eventId));
+    if (roles === null) throw new AppError("Event not found.", 404);
+    return allows(roles, action);
+  }
+  if (organisationId) {
+    const roles = await organisationRoles(user.id, Number(organisationId));
+    if (roles === null) throw new AppError("Organisation not found.", 404);
+    return allows(roles, action);
+  }
   return false;
 };
 
-// Owners and Organisers
-const restrictToOwnOrg = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
+// The events among `eventIds` (all in one organisation) where the person
+// may take the action: all of them for an admin or an owner, else those
+// their event roles allow. One query.
+const eventsAllowing = async (user, action, organisationId, eventIds) => {
+  if (eventIds.length === 0) return new Set();
+  if (user.isAdmin) return new Set(eventIds);
 
+  const grants = await Grant.findAll({
+    where: {
+      subject: user.id,
+      [Op.or]: [
+        { scope: "instance" },
+        { scope: "organisation", scope_id: Number(organisationId) },
+        { scope: "event", scope_id: eventIds },
+      ],
+    },
+    attributes: ["scope", "scope_id", "role"],
+    raw: true,
+  });
+
+  if (grants.some((g) => g.scope !== "event" && allows([g.role], action))) {
+    return new Set(eventIds);
+  }
+  return new Set(
+    grants.filter((g) => g.scope === "event" && allows([g.role], action)).map((g) => g.scope_id),
+  );
+};
+
+// Route guard: the action on the route's event (found from any of its
+// ids) or, on an organisation route, on the organisation.
+const allow = (action) => async (req, res, next) => {
+  try {
     if (req.user.isAdmin) return next();
 
-    // formats are global resources — only admins may write them.
-    if (req.params.formatId && !req.params.eventId) {
-      throw new AppError("Only an Admin can manage formats.", 403);
-    }
-
-    // org-scoped route with no event in scope: owner of the org passes.
+    let context;
     if (req.params.organisationId && !req.params.eventId) {
-      const isOwner = await Owner.findOne({
-        where: { user_id: userId, organisation_id: req.params.organisationId },
-      });
-
-      if (isOwner) return next();
-
-      const organisation = await Organisation.findByPk(
-        req.params.organisationId,
-      );
-      if (!organisation) throw new AppError("Organisation not found.", 404);
-
-      throw new AppError(
-        "Only an Owner of this organisation can perform this action.",
-        403,
-      );
+      context = { organisationId: req.params.organisationId };
+    } else {
+      const eventId = await resolveEventId(req);
+      if (!eventId) {
+        throw new AppError("Could not determine the Event context for this route.", 400);
+      }
+      context = { eventId };
     }
 
-    const eventId = await resolveEventId(req);
-
-    if (!eventId) {
-      throw new AppError(
-        "Could not determine the Event context for this route.",
-        400,
-      );
-    }
-
-    if (await hasEventPrivilege(userId, false, eventId)) return next();
-
-    throw new AppError(
-      "You do not have Organiser or Owner privileges for this event.",
-      403,
-    );
+    if (await can(req.user, action, context)) return next();
+    throw new AppError(`Your role here does not allow this (${action}).`, 403);
   } catch (error) {
     next(error);
   }
 };
 
-// Chairs (with owner/organiser/admin fallback so they can fix a botched ballot)
-const restrictToChair = async (req, res, next) => {
+// A room's chair, for their own room; anyone else as the action allows
+// (the tab fixing a ballot when the chair cannot).
+const allowChairOr = (action) => async (req, res, next) => {
   try {
-    const roomId = req.params.roomId;
-    const userId = req.user.id;
-
     if (req.user.isAdmin) return next();
 
     const chairRecord = await RoomAdjudicator.findOne({
-      where: { room_id: roomId, role: "chair" },
+      where: { room_id: req.params.roomId, role: "chair" },
       include: [
         {
           model: EventParticipant,
-          where: { user_id: userId },
+          where: { user_id: req.user.id },
           required: true,
         },
       ],
     });
-
     if (chairRecord) return next();
 
-    // fall through to event-scoped privilege so owners/organisers can
-    // recover a ballot when the chair is unavailable.
     const eventId = await resolveEventId(req);
-    if (await hasEventPrivilege(userId, false, eventId)) return next();
+    if (await can(req.user, action, { eventId })) return next();
 
     throw new AppError(
-      "Unauthorised: Only the designated Chair (or an Owner/Organiser) can perform this action.",
+      `Only the room's chair, or a role that allows it (${action}), can do this.`,
       403,
     );
   } catch (error) {
@@ -224,7 +258,9 @@ const restrictToChair = async (req, res, next) => {
 module.exports = {
   verifyToken,
   restrictToAdmin,
-  restrictToOwnOrg,
-  restrictToChair,
-  hasEventPrivilege,
+  isAdmin,
+  allow,
+  allowChairOr,
+  can,
+  eventsAllowing,
 };

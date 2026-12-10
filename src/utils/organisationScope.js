@@ -1,7 +1,7 @@
 // Shared scope of the organisation-wide standings and stats: the
 // organisation's finished events, their rooms as the requester may see
 // them, and how participants of several events become one person.
-const { Organisation, Event, Owner, Organizer } = require("../models");
+const { Organisation, Event } = require("../models");
 const AppError = require("./AppError");
 const { getEventRooms } = require("./finalRooms");
 
@@ -21,8 +21,8 @@ const getCompletedEvents = async (organisationId) => {
 };
 
 // The events' rooms with each event's hidden rounds only where the
-// requester may see them, as the per-event endpoints do: an admin or an
-// owner of the organisation sees every event's, an organiser their own.
+// requester may see them, as the per-event endpoints do: where their
+// roles allow hidden.view (an admin or owner: every event's).
 const getVisibleRooms = async (
   user,
   organisationId,
@@ -31,21 +31,9 @@ const getVisibleRooms = async (
 ) => {
   if (eventIds.length === 0) return [];
 
-  let privileged;
-  const isOwner =
-    !user.isAdmin &&
-    (await Owner.findOne({
-      where: { user_id: user.id, organisation_id: Number(organisationId) },
-    }));
-  if (user.isAdmin || isOwner) {
-    privileged = new Set(eventIds);
-  } else {
-    const organised = await Organizer.findAll({
-      where: { user_id: user.id, event_id: eventIds },
-      attributes: ["event_id"],
-    });
-    privileged = new Set(organised.map((o) => o.event_id));
-  }
+  // required here: the middleware requires the models, as this does
+  const { eventsAllowing } = require("../middleware/authMiddleware");
+  const privileged = await eventsAllowing(user, "hidden.view", organisationId, eventIds);
 
   const open = eventIds.filter((id) => !privileged.has(id));
   const [hidden, shown] = await Promise.all([

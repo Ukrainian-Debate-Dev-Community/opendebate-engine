@@ -4,9 +4,8 @@ const {
   sequelize,
   User,
   Organisation,
-  Owner,
   Event,
-  Organizer,
+  Grant,
 } = require("../src/models");
 const jwt = require("jsonwebtoken");
 
@@ -69,10 +68,7 @@ describe("Organiser API Endpoints", () => {
     });
     orgId = org.id;
 
-    await Owner.create({
-      user_id: orgOwner.id,
-      organisation_id: orgId,
-    });
+    await Grant.create({ subject: orgOwner.id, scope: "organisation", scope_id: orgId, role: "owner" });
 
     const event = await Event.create({
       organisation_id: orgId,
@@ -81,10 +77,7 @@ describe("Organiser API Endpoints", () => {
     });
     eventId = event.id;
 
-    await Organizer.create({
-      user_id: existingOrganizer.id,
-      event_id: eventId,
-    });
+    await Grant.create({ subject: existingOrganizer.id, scope: "event", scope_id: eventId, role: "convenor" });
   });
 
   afterAll(async () => {
@@ -117,8 +110,8 @@ describe("Organiser API Endpoints", () => {
       expect(res.body.message).toMatch(/Organiser role granted successfully/i);
 
       // verify in the database
-      const checkRecord = await Organizer.findOne({
-        where: { event_id: eventId, user_id: targetUserId },
+      const checkRecord = await Grant.findOne({
+        where: { scope: "event", scope_id: eventId, subject: targetUserId, role: "convenor" },
       });
       expect(checkRecord).not.toBeNull();
     });
@@ -225,7 +218,7 @@ describe("Organiser API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
   });
@@ -239,7 +232,7 @@ describe("Organiser API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
 
@@ -252,8 +245,8 @@ describe("Organiser API Endpoints", () => {
       expect(res.body.message).toMatch(/Organiser role revoked successfully/i);
 
       // verify removal
-      const checkRecord = await Organizer.findOne({
-        where: { event_id: eventId, user_id: targetUserId },
+      const checkRecord = await Grant.findOne({
+        where: { scope: "event", scope_id: eventId, subject: targetUserId, role: "convenor" },
       });
       expect(checkRecord).toBeNull();
     });

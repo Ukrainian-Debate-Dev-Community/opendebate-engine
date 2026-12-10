@@ -1,6 +1,10 @@
 const request = require("supertest");
 const app = require("../src/app");
-const { sequelize, Organisation, Event } = require("../src/models");
+const {
+  sequelize,
+  Organisation,
+  Event,
+} = require("../src/models");
 
 describe("GET /api/events (public listing)", () => {
   let orgAId;

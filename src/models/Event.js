@@ -52,11 +52,13 @@ module.exports = (sequelize) => {
       foreignKey: "event_id",
       onDelete: "CASCADE",
     });
+    // its convenors: the convenor grants on it
     Event.belongsToMany(models.User, {
-      through: models.Organizer,
+      through: { model: models.Grant, scope: { scope: "event", role: "convenor" }, unique: false },
       as: "Organizers",
-      foreignKey: "event_id",
-      otherKey: "user_id",
+      foreignKey: "scope_id",
+      otherKey: "subject",
+      constraints: false,
     });
   };
 

@@ -3,12 +3,12 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Admin,
   Format,
   Organisation,
   Event,
   Round,
   Room,
+  Grant,
 } = require("../src/models");
 const jwt = require("jsonwebtoken");
 
@@ -28,7 +28,7 @@ describe("Format API Endpoints", () => {
       username: "admin_user",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: adminUser.id });
+    await Grant.create({ subject: adminUser.id, scope: "instance", role: "admin" });
 
     adminToken = jwt.sign(
       { id: adminUser.id, isAdmin: true },

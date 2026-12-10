@@ -1,6 +1,10 @@
 const request = require("supertest");
 const app = require("../src/app");
-const { sequelize, User, Admin } = require("../src/models");
+const {
+  sequelize,
+  User,
+  Grant,
+} = require("../src/models");
 const jwt = require("jsonwebtoken");
 
 describe("Admin API Endpoints", () => {
@@ -17,7 +21,7 @@ describe("Admin API Endpoints", () => {
       username: "admin",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: admin.id });
+    await Grant.create({ subject: admin.id, scope: "instance", role: "admin" });
 
     adminToken = jwt.sign(
       { id: admin.id, isAdmin: true },
@@ -60,8 +64,8 @@ describe("Admin API Endpoints", () => {
       expect(res.body.message).toMatch(/successfully granted/i);
 
       // verify in db
-      const checkAdmin = await Admin.findOne({
-        where: { user_id: targetUserId },
+      const checkAdmin = await Grant.findOne({
+        where: { subject: targetUserId, scope: "instance", role: "admin" },
       });
       expect(checkAdmin).not.toBeNull();
     });

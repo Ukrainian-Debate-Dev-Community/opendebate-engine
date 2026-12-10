@@ -1,4 +1,11 @@
-const { Organisation, Owner, User, sequelize } = require("../models");
+const { Organisation, Grant, User, sequelize } = require("../models");
+
+// an organisation's owners are its owner grants
+const ownerOf = (organisationId) => ({
+  scope: "organisation",
+  scope_id: Number(organisationId),
+  role: "owner",
+});
 const AppError = require("../utils/AppError");
 const { paginate } = require("../utils/pagination");
 const { destroyOrArchive, restoreRecord } = require("../utils/lifecycle");
@@ -37,10 +44,7 @@ const createOrganisation = async (req, res, next) => {
       link: link || null,
     });
 
-    await Owner.create({
-      user_id: owner_id,
-      organisation_id: newOrganisation.id,
-    });
+    await Grant.create({ ...ownerOf(newOrganisation.id), subject: owner_id });
 
     res.status(201).json({ status: "success", data: newOrganisation });
   } catch (error) {
@@ -153,17 +157,14 @@ const addOwner = async (req, res, next) => {
     if (!targetUser || targetUser.is_deleted)
       throw new AppError("User not found.", 404);
 
-    const existingOwner = await Owner.findOne({
-      where: { user_id: targetUserId, organisation_id: organisationId },
+    const existingOwner = await Grant.findOne({
+      where: { ...ownerOf(organisationId), subject: targetUserId },
     });
 
     if (existingOwner)
       throw new AppError("User is already an owner of this Organisation.", 400);
 
-    await Owner.create({
-      user_id: targetUserId,
-      organisation_id: organisationId,
-    });
+    await Grant.create({ ...ownerOf(organisationId), subject: targetUserId });
 
     res
       .status(201)
@@ -181,13 +182,13 @@ const removeOwner = async (req, res, next) => {
 
     // lock every owner row of this org so two concurrent removals can't both
     // observe "2 owners exist" and both delete, leaving the org orphaned.
-    const owners = await Owner.findAll({
-      where: { organisation_id: organisationId },
+    const owners = await Grant.findAll({
+      where: ownerOf(organisationId),
       lock: transaction.LOCK.UPDATE,
       transaction,
     });
 
-    if (!owners.some((o) => String(o.user_id) === String(ownerIdToRemove))) {
+    if (!owners.some((o) => String(o.subject) === String(ownerIdToRemove))) {
       throw new AppError(
         "This user is not an owner of this Organisation.",
         404,
@@ -201,8 +202,8 @@ const removeOwner = async (req, res, next) => {
       );
     }
 
-    const deletedCount = await Owner.destroy({
-      where: { user_id: ownerIdToRemove, organisation_id: organisationId },
+    const deletedCount = await Grant.destroy({
+      where: { ...ownerOf(organisationId), subject: ownerIdToRemove },
       transaction,
     });
 

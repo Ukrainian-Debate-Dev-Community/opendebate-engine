@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const eventController = require("../controllers/eventController");
+const organizerController = require("../controllers/organizerController");
 const roundController = require("../controllers/roundController");
 const feedbackController = require("../controllers/feedbackController");
 const teamController = require("../controllers/teamController");
@@ -9,7 +10,7 @@ const statsController = require("../controllers/statsController");
 const eventParticipantController = require("../controllers/eventParticipantController");
 const {
   verifyToken,
-  restrictToOwnOrg,
+  allow,
 } = require("../middleware/authMiddleware");
 
 // child routers
@@ -33,35 +34,44 @@ router.use("/:eventId/feedback-questions", feedbackQuestionRoutes);
 
 router.get("/:eventId/access", eventController.checkEventAccess);
 
+// the event's roles (grants): convenor, tab director, adjudication core
+router.get("/:eventId/roles", organizerController.getEventRoles);
+router.post("/:eventId/roles", allow("roles.grant"), organizerController.addEventRole);
+router.delete(
+  "/:eventId/roles/:targetUserId/:role",
+  allow("roles.grant"),
+  organizerController.removeEventRole,
+);
+
 // creating round and reading all
 router.get("/:eventId/rounds", roundController.getEventRounds);
-router.post("/:eventId/rounds", restrictToOwnOrg, roundController.createRound);
+router.post("/:eventId/rounds", allow("event.manage"), roundController.createRound);
 
 // release all rounds
 router.patch(
   "/:eventId/rounds/release-all",
-  restrictToOwnOrg,
+  allow("results.confirm"),
   roundController.releaseAllRounds,
 );
 
 // get all feedback entries
 router.get(
   "/:eventId/feedback",
-  restrictToOwnOrg,
+  allow("feedback.manage"),
   feedbackController.getEventFeedback,
 );
 
 // bulk elimination (team and participants)
 router.patch(
   "/:eventId/eliminations",
-  restrictToOwnOrg,
+  allow("participants.manage"),
   eventParticipantController.updateEliminations,
 );
 
 // bulk check-in (participants)
 router.patch(
   "/:eventId/check-ins",
-  restrictToOwnOrg,
+  allow("participants.manage"),
   eventParticipantController.updateCheckIns,
 );
 
@@ -91,23 +101,23 @@ router.get("/:eventId/stats/adjudicators", statsController.getAdjudicatorStats);
 router.get("/:eventId/teams", teamController.getEventTeams);
 router.get(
   "/:eventId/teams/auto-generate",
-  restrictToOwnOrg,
+  allow("participants.manage"),
   teamController.generateRandomTeams,
 );
-router.post("/:eventId/teams", restrictToOwnOrg, teamController.createTeam);
+router.post("/:eventId/teams", allow("participants.manage"), teamController.createTeam);
 router.put(
   "/:eventId/teams/:teamId",
-  restrictToOwnOrg,
+  allow("participants.manage"),
   teamController.updateTeam,
 );
 router.delete(
   "/:eventId/teams/:teamId",
-  restrictToOwnOrg,
+  allow("participants.manage"),
   teamController.deleteTeam,
 );
 router.patch(
   "/:eventId/teams/:teamId/restore",
-  restrictToOwnOrg,
+  allow("participants.manage"),
   teamController.restoreTeam,
 );
 
@@ -120,12 +130,12 @@ router.get(
 router.get("/:eventId/state", eventController.getEventState);
 // registered after /organisation/:organisationId so that literal path wins
 router.get("/:eventId", eventController.getEventById);
-router.post("/:organisationId", restrictToOwnOrg, eventController.createEvent);
-router.put("/:eventId", restrictToOwnOrg, eventController.updateEvent);
-router.delete("/:eventId", restrictToOwnOrg, eventController.deleteEvent);
+router.post("/:organisationId", allow("event.create"), eventController.createEvent);
+router.put("/:eventId", allow("event.manage"), eventController.updateEvent);
+router.delete("/:eventId", allow("event.manage"), eventController.deleteEvent);
 router.patch(
   "/:eventId/restore",
-  restrictToOwnOrg,
+  allow("event.manage"),
   eventController.restoreEvent,
 );
 

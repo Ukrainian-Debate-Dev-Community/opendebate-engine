@@ -433,7 +433,7 @@ paths:
   /organisations/{organisationId}/owners:
     post:
       tags: [organisations]
-      summary: Add an owner (Owner)
+      summary: Add an owner (Admin)
       parameters:
         - $ref: "#/components/parameters/organisationId"
       requestBody:
@@ -622,7 +622,9 @@ paths:
                 name: { type: string }
                 start_date: { type: string, format: date, nullable: true }
                 end_date: { type: string, format: date, nullable: true }
-                is_ranked: { type: boolean }
+                is_ranked:
+                  type: boolean
+                  description: Whether results count toward ratings - an admin's decision (403 otherwise)
                 format:
                   type: string
                   nullable: true
@@ -675,7 +677,9 @@ paths:
                 status:
                   type: string
                   enum: [scheduled, in_progress, completed]
-                is_ranked: { type: boolean }
+                is_ranked:
+                  type: boolean
+                  description: Whether results count toward ratings - an admin's decision (403 otherwise)
                 format:
                   type: string
                   nullable: true
@@ -1263,6 +1267,67 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
 
   # ─── organizers (event-scoped) ───
+  /events/{eventId}/roles:
+    parameters:
+      - $ref: "#/components/parameters/eventId"
+    get:
+      tags: [organizers]
+      summary: The event's roles
+      description: >
+        Who holds which event role. What each role may do is the
+        permission matrix (src/auth/permissions.js): convenor - runs the
+        event; tab_director - people, teams, draw, ballots, results;
+        adjudication_core - draw, motions, feedback. Every role sees hidden
+        rounds and unreleased motions. Organisation owners may do
+        everything in their events; instance admins everything.
+      parameters:
+        - name: role
+          in: query
+          schema: { type: string, enum: [convenor, tab_director, adjudication_core] }
+      responses:
+        "200": { $ref: "#/components/responses/Success" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [organizers]
+      summary: Grant an event role (owner or convenor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUserId, role]
+              properties:
+                targetUserId: { type: integer }
+                role: { type: string, enum: [convenor, tab_director, adjudication_core] }
+      responses:
+        "201": { $ref: "#/components/responses/Success" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /events/{eventId}/roles/{targetUserId}/{role}:
+    delete:
+      tags: [organizers]
+      summary: Revoke an event role (owner or convenor)
+      parameters:
+        - $ref: "#/components/parameters/eventId"
+        - name: targetUserId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: role
+          in: path
+          required: true
+          schema: { type: string, enum: [convenor, tab_director, adjudication_core] }
+      responses:
+        "200": { $ref: "#/components/responses/Success" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /events/{eventId}/organizers:
     parameters:
       - $ref: "#/components/parameters/eventId"
@@ -1274,10 +1339,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [organizers]
-      summary: Delegate event management to a user (Owner)
+      summary: Make a user the event's convenor (owner or convenor)
       description: >
-        Every organizer has the same rights. A `role` field in the body is
-        accepted and ignored: the engine keeps no organizer roles.
+        The older name for the convenor role; `/events/{eventId}/roles`
+        grants any event role. A `role` field here is ignored.
       requestBody:
         required: true
         content:
@@ -1301,7 +1366,7 @@ paths:
   /events/{eventId}/organizers/{targetUserId}:
     delete:
       tags: [organizers]
-      summary: Remove an organizer (Owner)
+      summary: Remove a convenor (owner or convenor)
       parameters:
         - $ref: "#/components/parameters/eventId"
         - name: targetUserId

@@ -3,13 +3,13 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Owner,
   Organisation,
   Event,
   Round,
   Room,
   Format,
   EventParticipant,
+  Grant,
 } = require("../src/models");
 const jwt = require("jsonwebtoken");
 
@@ -45,7 +45,7 @@ describe("Archival Lifecycle", () => {
 
     const org = await Organisation.create({ name: "Archive Org" });
     orgId = org.id;
-    await Owner.create({ user_id: ownerUser.id, organisation_id: orgId });
+    await Grant.create({ subject: ownerUser.id, scope: "organisation", scope_id: orgId, role: "owner" });
 
     const event = await Event.create({
       organisation_id: orgId,

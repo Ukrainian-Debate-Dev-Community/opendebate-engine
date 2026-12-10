@@ -4,7 +4,6 @@ const {
   sequelize,
   User,
   Organisation,
-  Owner,
   Event,
   Round,
   Format,
@@ -15,6 +14,7 @@ const {
   RoomSpeaker,
   RoomAdjudicator,
   TeamMember,
+  Grant,
 } = require("../src/models");
 const jwt = require("jsonwebtoken");
 
@@ -64,7 +64,7 @@ describe("Iron speeches", () => {
       { expiresIn: "1h" },
     );
     const org = await Organisation.create({ name: "Iron Org" });
-    await Owner.create({ user_id: owner.id, organisation_id: org.id });
+    await Grant.create({ subject: owner.id, scope: "organisation", scope_id: org.id, role: "owner" });
 
     const event = await Event.create({ organisation_id: org.id, name: "Iron Event" });
     eventId = event.id;
