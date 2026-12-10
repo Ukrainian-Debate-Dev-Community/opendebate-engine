@@ -116,6 +116,8 @@ router.get(
   "/organisation/:organisationId",
   eventController.getOrganisationEvents,
 );
+// the whole state of an event for one page: event, round, participants, rooms
+router.get("/:eventId/state", eventController.getEventState);
 // registered after /organisation/:organisationId so that literal path wins
 router.get("/:eventId", eventController.getEventById);
 router.post("/:organisationId", restrictToOwnOrg, eventController.createEvent);

@@ -9,12 +9,12 @@ const {
   TeamMember,
   Motion,
   Round,
-  Score,
   sequelize,
 } = require("../models");
 const AppError = require("../utils/AppError");
 const { destroyOrArchive } = require("../utils/lifecycle");
 const { checkMotionKeyword } = require("../utils/motionKeyword");
+const { roundRooms } = require("../utils/roundRooms");
 
 const createRoom = async (req, res, next) => {
   const transaction = await sequelize.transaction();
@@ -491,64 +491,7 @@ const setRoomPrep = async (req, res, next) => {
 
 const getRoundRooms = async (req, res, next) => {
   try {
-    const roundId = req.params.roundId;
-
-    const rooms = await Room.findAll({
-      where: { round_id: roundId },
-      include: [
-        { model: Format, attributes: ["name", "code"], paranoid: false },
-        {
-          model: Motion,
-          // created_at rides along so clients can show the prep clock
-          attributes: [
-            "id",
-            "motion_text",
-            "infoslide",
-            "keyword",
-            "is_released",
-            "created_at",
-          ],
-          paranoid: false,
-        },
-        {
-          model: RoomAdjudicator,
-          attributes: ["id", "role"],
-          include: [
-            {
-              model: EventParticipant,
-              paranoid: false,
-              attributes: ["id", "display_name", "user_id"],
-            },
-          ],
-        },
-        {
-          model: RoomTeam,
-          attributes: ["id", "position", "rank"],
-          include: [
-            {
-              model: Team,
-              attributes: ["id", "name", "is_temporary"],
-              paranoid: false,
-            },
-            {
-              model: RoomSpeaker,
-              attributes: ["id", "rank", "is_iron"],
-              include: [
-                {
-                  model: EventParticipant,
-                  attributes: ["id", "display_name"],
-                  paranoid: false,
-                },
-                // submitted score values ride along like ranks do, so
-                // a gateway can prefill a ballot correction form
-                { model: Score, attributes: ["value"] },
-              ],
-            },
-          ],
-        },
-      ],
-    });
-
+    const rooms = await roundRooms(req.params.roundId);
     res.status(200).json({ status: "success", data: rooms });
   } catch (error) {
     next(error);
