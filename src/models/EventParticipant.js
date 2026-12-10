@@ -15,6 +15,8 @@ module.exports = (sequelize) => {
       },
       is_eliminated: { type: DataTypes.BOOLEAN, defaultValue: false },
       checked_in: { type: DataTypes.BOOLEAN, defaultValue: false },
+      // the club the person represents at this event; null: independent
+      organisation_id: { type: DataTypes.INTEGER, allowNull: true },
       claim_token_hash: { type: DataTypes.STRING(255), allowNull: true },
       claim_token_used_at: { type: DataTypes.DATE, allowNull: true },
     },
@@ -39,6 +41,7 @@ module.exports = (sequelize) => {
   EventParticipant.associate = (models) => {
     EventParticipant.belongsTo(models.Event, { foreignKey: "event_id" });
     EventParticipant.belongsTo(models.User, { foreignKey: "user_id" });
+    EventParticipant.belongsTo(models.Organisation, { foreignKey: "organisation_id" });
     EventParticipant.hasMany(models.TeamMember, {
       foreignKey: "participant_id",
       onDelete: "CASCADE",

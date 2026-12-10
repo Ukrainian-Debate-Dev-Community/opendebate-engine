@@ -257,6 +257,33 @@ describe("Event Participant API Endpoints", () => {
   });
 
   // GET part
+  describe("the club a participant represents", () => {
+    it("is recorded at registration, a 400 when unknown, and cleared with null", async () => {
+      const add = (body) =>
+        request(app)
+          .post(`/api/events/${targetEventId}/participants`)
+          .set("Authorization", `Bearer ${ownerToken}`)
+          .send({ display_name: "Club Speaker", role: "speaker", ...body });
+
+      const unknown = await add({ organisation_id: 999999 });
+      expect(unknown.statusCode).toEqual(400);
+      expect(unknown.body.message).toMatch(/Unknown organisation_id/i);
+
+      const res = await add({ organisation_id: targetOrgId });
+      expect(res.statusCode).toEqual(201);
+      expect(res.body.data.organisation_id).toBe(targetOrgId);
+
+      const cleared = await request(app)
+        .put(`/api/events/${targetEventId}/participants/${res.body.data.id}`)
+        .set("Authorization", `Bearer ${ownerToken}`)
+        .send({ organisation_id: null });
+      expect(cleared.statusCode).toEqual(200);
+      expect(cleared.body.data.organisation_id).toBeNull();
+
+      await EventParticipant.destroy({ where: { id: res.body.data.id }, force: true });
+    });
+  });
+
   describe("GET /api/events/:eventId/participants", () => {
     it("should retrieve participants without leaking claim token hashes", async () => {
       const res = await request(app)

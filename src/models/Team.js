@@ -6,8 +6,6 @@ module.exports = (sequelize) => {
     {
       id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
       event_id: { type: DataTypes.INTEGER, allowNull: false },
-      // the club a team represents; null when it represents no other
-      organisation_id: { type: DataTypes.INTEGER, allowNull: true },
       name: { type: DataTypes.STRING(120), allowNull: false },
       is_temporary: { type: DataTypes.BOOLEAN, defaultValue: false },
       is_eliminated: { type: DataTypes.BOOLEAN, defaultValue: false },
@@ -34,7 +32,6 @@ module.exports = (sequelize) => {
 
   Team.associate = (models) => {
     Team.belongsTo(models.Event, { foreignKey: "event_id" });
-    Team.belongsTo(models.Organisation, { foreignKey: "organisation_id" });
     Team.hasMany(models.TeamMember, {
       foreignKey: "team_id",
       onDelete: "CASCADE",

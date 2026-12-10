@@ -982,10 +982,6 @@ paths:
                   type: array
                   items: { type: integer }
                   description: Duplicates allowed (iron-person)
-                organisation_id:
-                  type: integer
-                  nullable: true
-                  description: The club the team represents; unknown ids are a 400
                 is_temporary: { type: boolean, default: false }
                 is_swing:
                   type: boolean
@@ -1157,6 +1153,10 @@ paths:
                   description: Omit for a guest; a claim token is generated
                 display_name: { type: string }
                 role: { type: string, enum: [speaker, adjudicator] }
+                organisation_id:
+                  type: integer
+                  nullable: true
+                  description: The club the person represents at this event (null - independent); unknown ids are a 400
       responses:
         "201":
           description: >
@@ -1192,6 +1192,10 @@ paths:
               properties:
                 display_name: { type: string }
                 role: { type: string, enum: [speaker, adjudicator] }
+                organisation_id:
+                  type: integer
+                  nullable: true
+                  description: The club the person represents at this event (null - independent); unknown ids are a 400
       responses:
         "200":
           description: The updated participant
@@ -2183,6 +2187,7 @@ components:
             user_id: { type: integer, nullable: true }
             display_name: { type: string }
             role: { type: string, enum: [speaker, adjudicator] }
+            organisation_id: { type: integer, nullable: true }
             is_eliminated: { type: boolean }
             checked_in: { type: boolean }
             claim_token_used_at: { type: string, format: date-time, nullable: true }

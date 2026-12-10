@@ -143,29 +143,6 @@ describe("Team API Endpoints", () => {
 
   // POST part
   describe("POST /api/events/:eventId/teams", () => {
-    it("records the club a team represents; an unknown club is a 400", async () => {
-      const { Organisation } = require("../src/models");
-      const club = await Organisation.create({ name: "Represented Club" });
-
-      const unknown = await request(app)
-        .post(`/api/events/${eventId}/teams`)
-        .set("Authorization", `Bearer ${ownerToken}`)
-        .send({ name: "Club Team X", participant_ids: [p1, p2], organisation_id: 999999 });
-      expect(unknown.statusCode).toEqual(400);
-      expect(unknown.body.message).toMatch(/Unknown organisation_id/i);
-
-      const res = await request(app)
-        .post(`/api/events/${eventId}/teams`)
-        .set("Authorization", `Bearer ${ownerToken}`)
-        .send({ name: "Club Team", participant_ids: [p1, p2], organisation_id: club.id });
-      expect(res.statusCode).toEqual(201);
-      expect(res.body.data.organisation_id).toBe(club.id);
-
-      // the team is not needed by the tests below
-      const { Team } = require("../src/models");
-      await Team.destroy({ where: { id: res.body.data.id }, force: true });
-    });
-
     it("should return 400 if participants are missing", async () => {
       const res = await request(app)
         .post(`/api/events/${eventId}/teams`)
