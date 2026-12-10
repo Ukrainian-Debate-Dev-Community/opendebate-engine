@@ -215,7 +215,7 @@ describe("Admin User Anonymisation", () => {
 
     it("should block the anonymised user from authenticating", async () => {
       const res = await request(app)
-        .get("/api/users/history")
+        .get("/api/users/events")
         .set("Authorization", `Bearer ${targetToken}`);
 
       expect(res.statusCode).toEqual(401);
