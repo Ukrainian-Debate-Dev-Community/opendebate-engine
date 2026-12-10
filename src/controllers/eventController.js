@@ -1,8 +1,9 @@
 const { Op } = require("sequelize");
-const { Event, Organisation } = require("../models");
+const { Event, Organisation, Round, EventParticipant } = require("../models");
 const AppError = require("../utils/AppError");
 const { paginate } = require("../utils/pagination");
 const { destroyOrArchive, restoreRecord } = require("../utils/lifecycle");
+const { roundRooms } = require("../utils/roundRooms");
 
 const checkEventAccess = async (req, res, next) => {
   try {
@@ -171,12 +172,47 @@ const restoreEvent = async (req, res, next) => {
   }
 };
 
+// An event's whole state in one call - the event, one round (?round=
+// sequence, default 1), its participants and that round's rooms - in the
+// same shapes as GET /events/:id, /events/:id/rounds,
+// /events/:id/participants and /rounds/:id/rooms, which a client would
+// otherwise call one after another for every page.
+const getEventState = async (req, res, next) => {
+  try {
+    const eventId = req.params.eventId;
+    const sequence = parseInt(req.query.round, 10) || 1;
+
+    const event = await Event.findByPk(eventId);
+    if (!event) throw new AppError("Event not found.", 404);
+
+    const [round, participants] = await Promise.all([
+      Round.findOne({ where: { event_id: eventId, sequence } }),
+      EventParticipant.findAll({
+        where: { event_id: eventId },
+        attributes: { exclude: ["claim_token_hash"] }, // no tokens
+        order: [["id", "ASC"]],
+      }),
+    ]);
+    if (!round) throw new AppError("Round not found.", 404);
+
+    const rooms = await roundRooms(round.id);
+
+    res.status(200).json({
+      status: "success",
+      data: { event, round, participants, rooms },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   checkEventAccess,
   createEvent,
   listPublicEvents,
   getOrganisationEvents,
   getEventById,
+  getEventState,
   updateEvent,
   deleteEvent,
   restoreEvent,

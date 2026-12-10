@@ -226,7 +226,7 @@ describe("User API Endpoints", () => {
   });
 
   // GET HISTORY and SCHEDULE part
-  describe("GET /api/users/history and GET /api/users/schedule", () => {
+  describe("GET /api/users/events", () => {
     let now;
 
     beforeAll(async () => {
@@ -302,48 +302,53 @@ describe("User API Endpoints", () => {
       ]);
     });
 
-    it("should retrieve paginated past events, separated by role, sorted most recent first", async () => {
+    it("past: completed or the end date passed, latest first, each with its role", async () => {
       const res = await request(app)
-        .get("/api/users/history")
+        .get("/api/users/events?when=past")
         .set("Authorization", `Bearer ${userToken}`);
 
       expect(res.statusCode).toEqual(200);
       expect(res.body.status).toBe("success");
-
-      // role separation
-      expect(res.body.data.as_adjudicator.length).toBe(1);
-      expect(res.body.data.as_player.length).toBe(1);
-
-      // data mapping
-      expect(res.body.data.as_adjudicator[0].name).toBe("Past Event 2");
-      expect(res.body.data.as_player[0].name).toBe("Past Event 1");
+      expect(res.body.data.map((p) => [p.event.name, p.role])).toEqual([
+        ["Past Event 2", "adjudicator"],
+        ["Past Event 1", "speaker"],
+      ]);
     });
 
-    it("should retrieve paginated upcoming events, separated by role, sorted closest first", async () => {
+    it("upcoming: scheduled or running and not over, soonest first, no hidden limit", async () => {
       const res = await request(app)
-        .get("/api/users/schedule")
+        .get("/api/users/events?when=upcoming")
         .set("Authorization", `Bearer ${userToken}`);
 
       expect(res.statusCode).toEqual(200);
-      expect(res.body.status).toBe("success");
-
-      // role separation
-      expect(res.body.data.as_adjudicator.length).toBe(0);
-      expect(res.body.data.as_player.length).toBe(2);
-
-      // data mapping
-      expect(res.body.data.as_player[0].name).toBe("Future Event 1");
-      expect(res.body.data.as_player[1].name).toBe("Future Event 2");
+      expect(res.body.data.map((p) => [p.event.name, p.role])).toEqual([
+        ["Future Event 1", "speaker"],
+        ["Future Event 2", "speaker"],
+      ]);
     });
 
-    it("should respect pagination limits on schedule route", async () => {
-      const res = await request(app)
-        .get("/api/users/schedule?limit=1")
+    it("all of them without ?when, and ?limit pages them", async () => {
+      const all = await request(app)
+        .get("/api/users/events")
         .set("Authorization", `Bearer ${userToken}`);
 
-      expect(res.statusCode).toEqual(200);
-      expect(res.body.data.as_player.length).toBe(1);
-      expect(res.body.data.as_player[0].name).toBe("Future Event 1");
+      expect(all.statusCode).toEqual(200);
+      expect(all.body.data.length).toBeGreaterThanOrEqual(4);
+
+      const one = await request(app)
+        .get("/api/users/events?when=upcoming&limit=1")
+        .set("Authorization", `Bearer ${userToken}`);
+
+      expect(one.body.data.map((p) => p.event.name)).toEqual(["Future Event 1"]);
+    });
+
+    it("the old history and schedule addresses are gone", async () => {
+      for (const path of ["/api/users/history", "/api/users/schedule"]) {
+        const res = await request(app)
+          .get(path)
+          .set("Authorization", `Bearer ${userToken}`);
+        expect(res.statusCode).not.toEqual(200);
+      }
     });
   });
 

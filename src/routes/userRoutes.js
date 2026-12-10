@@ -17,9 +17,8 @@ router.put("/password", userController.updatePassword);
 router.put("/username", userController.updateUsername);
 router.delete("/", userController.deleteUser);
 
-// user event history and upcoming schedule
-router.get("/history", userController.getUserHistory);
-router.get("/schedule", userController.getUserSchedule);
+// the signed-in person's events (?when=upcoming|past)
+router.get("/events", userController.getUserEvents);
 
 // stats and identity
 router.get("/:id/stats", statsController.getUserStats);

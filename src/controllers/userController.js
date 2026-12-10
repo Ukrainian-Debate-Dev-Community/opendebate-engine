@@ -10,6 +10,7 @@ const {
 } = require("../models");
 const { Op } = require("sequelize");
 const AppError = require("../utils/AppError");
+const { paginate } = require("../utils/pagination");
 
 // helper to sign tokens with user_id (and isAdmin so middleware can skip an Admin lookup per request)
 const signToken = (id, isAdmin = false) => {
@@ -217,96 +218,42 @@ const deleteUser = async (req, res, next) => {
   }
 };
 
-const getUserHistory = async (req, res, next) => {
+
+// The signed-in person's events, one row per place: `{ role, event }`.
+// ?when=upcoming - scheduled or running, the end date not passed (or none),
+//   soonest first; ?when=past - completed or the end date passed, latest
+//   first; anything else - all, latest first. No limit unless ?limit= is
+//   given (page/limit as everywhere): a person's events are few.
+const getUserEvents = async (req, res, next) => {
   try {
-    const userId = req.user.id;
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = parseInt(req.query.limit, 10) || 5;
-    const offset = (page - 1) * limit;
+    const now = new Date();
+    const when = req.query.when;
+    const whereEvent =
+      when === "upcoming"
+        ? {
+            status: { [Op.in]: ["scheduled", "in_progress"] },
+            [Op.or]: [{ end_date: { [Op.gte]: now } }, { end_date: null }],
+          }
+        : when === "past"
+          ? {
+              [Op.or]: [{ status: "completed" }, { end_date: { [Op.lt]: now } }],
+            }
+          : undefined;
 
-    // Events that are either marked completed or their end date has passed
-    const whereEvent = {
-      [Op.or]: [{ status: "completed" }, { end_date: { [Op.lt]: new Date() } }],
-    };
-
-    const fetchByRole = async (role) => {
-      const participants = await EventParticipant.findAll({
-        where: { user_id: userId, role },
-        include: [
-          {
-            model: Event,
-            where: whereEvent,
-            required: true,
-          },
-        ],
-        order: [[Event, "start_date", "DESC"]],
-        limit,
-        offset,
-      });
-      return participants.map((p) => p.Event);
-    };
-
-    const [as_adjudicator, as_player] = await Promise.all([
-      fetchByRole("adjudicator"),
-      fetchByRole("speaker"),
-    ]);
-
-    res.status(200).json({
-      status: "success",
-      data: {
-        as_adjudicator,
-        as_player,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const getUserSchedule = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = parseInt(req.query.limit, 10) || 5;
-    const offset = (page - 1) * limit;
-
-    // active or upcoming Events whose end date has NOT passed
-    const whereEvent = {
-      status: { [Op.in]: ["scheduled", "in_progress"] },
-      [Op.or]: [
-        { end_date: { [Op.gte]: new Date() } },
-        { end_date: null }, // if no date is set, rely purely on status
+    const places = await EventParticipant.findAll({
+      where: { user_id: req.user.id },
+      attributes: ["role"],
+      include: [{ model: Event, where: whereEvent, required: true }],
+      order: [
+        [Event, "start_date", when === "upcoming" ? "ASC" : "DESC"],
+        [Event, "id", when === "upcoming" ? "ASC" : "DESC"],
       ],
-    };
-
-    const fetchByRole = async (role) => {
-      const participants = await EventParticipant.findAll({
-        where: { user_id: userId, role },
-        include: [
-          {
-            model: Event,
-            where: whereEvent,
-            required: true,
-          },
-        ],
-        order: [[Event, "start_date", "ASC"]],
-        limit,
-        offset,
-      });
-      return participants.map((p) => p.Event);
-    };
-
-    const [as_adjudicator, as_player] = await Promise.all([
-      fetchByRole("adjudicator"),
-      fetchByRole("speaker"),
-    ]);
+      ...paginate(req.query),
+    });
 
     res.status(200).json({
       status: "success",
-      data: {
-        as_adjudicator,
-        as_player,
-      },
+      data: places.map((p) => ({ role: p.role, event: p.Event })),
     });
   } catch (error) {
     next(error);
@@ -319,6 +266,5 @@ module.exports = {
   updatePassword,
   updateUsername,
   deleteUser,
-  getUserHistory,
-  getUserSchedule,
+  getUserEvents,
 };
