@@ -122,22 +122,20 @@ paths:
         "204": { description: Account deleted; participations kept as guests }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
-  /users/history:
+  /users/events:
     get:
       tags: [users]
-      summary: Own past events, split by role
+      summary: Own events, one row per place - { role, event }
+      description: >
+        when=upcoming: scheduled or running, the end date not passed (or
+        none), soonest first. when=past: completed or the end date passed,
+        latest first. Without when: all, latest first. No limit unless
+        limit is given. Replaces /users/history and /users/schedule.
       parameters:
-        - $ref: "#/components/parameters/page"
-        - $ref: "#/components/parameters/limit"
-      responses:
-        "200": { $ref: "#/components/responses/Success" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-
-  /users/schedule:
-    get:
-      tags: [users]
-      summary: Own upcoming events, split by role
-      parameters:
+        - name: when
+          in: query
+          required: false
+          schema: { type: string, enum: [upcoming, past] }
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/limit"
       responses:
@@ -578,6 +576,28 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Success" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /events/{eventId}/state:
+    parameters:
+      - $ref: "#/components/parameters/eventId"
+    get:
+      tags: [events]
+      summary: An event's whole state in one call - { event, round, participants, rooms }
+      description: >
+        The event, one round (round = its sequence, default 1), the event's
+        participants (no claim tokens) and that round's rooms, in the same
+        shapes as GET /events/{eventId}, /events/{eventId}/rounds,
+        /events/{eventId}/participants and /rounds/{roundId}/rooms. 404 for
+        an unknown event or round.
+      parameters:
+        - name: round
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200": { $ref: "#/components/responses/Success" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /events/{eventId}:
     parameters:
