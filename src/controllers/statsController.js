@@ -16,7 +16,6 @@ const {
   Format,
   sequelize,
 } = require("../models");
-const { Op } = require("sequelize");
 const AppError = require("../utils/AppError");
 const { hasEventPrivilege } = require("../middleware/authMiddleware");
 const { feedbackScore } = require("../utils/feedbackForm");
@@ -72,67 +71,54 @@ const getUserStats = async (req, res, next) => {
 
     const participantIds = participants.map((p) => p.id);
 
-    // delete the hidden rounds from the stats
-    const hiddenRounds = await Round.findAll({
-      where: { is_hidden: true },
-      attributes: ["id"],
-      raw: true,
-    });
-    const hiddenRoundIds = hiddenRounds.map((r) => r.id);
-
-    let hiddenRoomTeamIds = [];
-    if (hiddenRoundIds.length > 0) {
-      const hiddenRooms = await Room.findAll({
-        where: { round_id: hiddenRoundIds },
-        attributes: ["id"],
-        raw: true,
-      });
-      const hiddenRoomIds = hiddenRooms.map((r) => r.id);
-
-      const hiddenRoomTeams = await RoomTeam.findAll({
-        where: { room_id: hiddenRoomIds },
-        attributes: ["id"],
-        raw: true,
-      });
-      hiddenRoomTeamIds = hiddenRoomTeams.map((rt) => rt.id);
-    }
-
     // ?format=CODE: only the rooms of that format (BP points and a
     // two-team format's wins never mix in one figure)
-    const roomTeamClause = {};
-    if (hiddenRoomTeamIds.length > 0) roomTeamClause[Op.notIn] = hiddenRoomTeamIds;
+    let formatId = null;
     if (req.query.format) {
       const format = await Format.findOne({ where: { code: String(req.query.format) } });
       if (!format) throw new AppError(`Unknown format '${req.query.format}'.`, 400);
-      const formatRooms = await Room.findAll({
-        where: { format_id: format.id },
-        attributes: ["id"],
-        raw: true,
-      });
-      const formatRoomTeams = await RoomTeam.findAll({
-        where: { room_id: formatRooms.map((r) => r.id) },
-        attributes: ["id"],
-        raw: true,
-      });
-      roomTeamClause[Op.in] = formatRoomTeams.map((rt) => rt.id);
+      formatId = format.id;
     }
 
-    const exclusionClause =
-      Reflect.ownKeys(roomTeamClause).length > 0 ? { room_team_id: roomTeamClause } : {};
-
-    const scoreStats = await Score.findAll({
+    // the person's own speeches, read from them up to their room and
+    // round - never a scan of every round or room in the database:
+    // hidden rounds stay out, and an iron-person's second speech is the
+    // team's, not theirs
+    const speeches = await RoomSpeaker.findAll({
+      where: { participant_id: participantIds, is_iron: false },
+      attributes: ["id", "rank"],
       include: [
         {
-          model: RoomSpeaker,
+          model: RoomTeam,
           attributes: [],
-          // an iron-person's second speech is the team's, not theirs
-          where: {
-            participant_id: participantIds,
-            is_iron: false,
-            ...exclusionClause,
-          },
+          required: true,
+          paranoid: false,
+          include: [
+            {
+              model: Room,
+              attributes: [],
+              required: true,
+              paranoid: false,
+              where: formatId ? { format_id: formatId } : undefined,
+              include: [
+                {
+                  model: Round,
+                  attributes: [],
+                  required: true,
+                  paranoid: false,
+                  where: { is_hidden: false },
+                },
+              ],
+            },
+          ],
         },
       ],
+      raw: true,
+    });
+    const speechIds = speeches.map((sp) => sp.id);
+
+    const scoreStats = await Score.findAll({
+      where: { room_speaker_id: speechIds },
       attributes: [
         [sequelize.fn("COUNT", sequelize.col("Score.id")), "total_ballots"],
         [sequelize.fn("AVG", sequelize.col("value")), "avg_score"],
@@ -144,32 +130,10 @@ const getUserStats = async (req, res, next) => {
 
     const core = scoreStats[0];
 
-    // only calculating wins (1st Places)
-    const rankStats = await RoomSpeaker.findAll({
-      where: {
-        participant_id: participantIds,
-        rank: { [Op.not]: null },
-        is_iron: false,
-        ...exclusionClause,
-      },
-      attributes: [
-        "rank",
-        [sequelize.fn("COUNT", sequelize.col("id")), "count"],
-      ],
-      group: ["rank"],
-      raw: true,
-    });
-
-    let firstPlaces = 0;
-    let totalRankedRooms = 0;
-
-    rankStats.forEach((stat) => {
-      const count = parseInt(stat.count);
-      totalRankedRooms += count;
-      if (stat.rank === 1) {
-        firstPlaces += count;
-      }
-    });
+    // only calculating wins (1st places), from the same speeches
+    const ranked = speeches.filter((sp) => sp.rank !== null);
+    const totalRankedRooms = ranked.length;
+    const firstPlaces = ranked.filter((sp) => sp.rank === 1).length;
 
     const winRate =
       totalRankedRooms > 0
