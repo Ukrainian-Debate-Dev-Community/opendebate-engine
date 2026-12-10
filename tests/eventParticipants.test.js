@@ -284,6 +284,48 @@ describe("Event Participant API Endpoints", () => {
     });
   });
 
+  describe("one live place per person per event", () => {
+    it("two simultaneous sign-ups give one place and one 409", async () => {
+      const person = await User.create({ username: "double_clicker", password: "hashedpassword123" });
+      const signUp = () =>
+        request(app)
+          .post(`/api/events/${targetEventId}/participants`)
+          .set("Authorization", `Bearer ${ownerToken}`)
+          .send({ display_name: "Double", role: "speaker", user_id: person.id });
+
+      const codes = (await Promise.all([signUp(), signUp()])).map((r) => r.statusCode).sort();
+      expect(codes).toEqual([201, 409]);
+      expect(await EventParticipant.count({ where: { event_id: targetEventId, user_id: person.id } })).toBe(1);
+    });
+
+    it("an archived place does not block joining again; guests are never counted", async () => {
+      const person = await User.create({ username: "returning", password: "hashedpassword123" });
+      const first = await EventParticipant.create({
+        event_id: targetEventId,
+        user_id: person.id,
+        display_name: "Returning",
+        role: "speaker",
+      });
+      await first.destroy();
+
+      await expect(
+        EventParticipant.create({
+          event_id: targetEventId,
+          user_id: person.id,
+          display_name: "Returning",
+          role: "speaker",
+        }),
+      ).resolves.toBeDefined();
+
+      await expect(
+        EventParticipant.bulkCreate([
+          { event_id: targetEventId, display_name: "Guest A", role: "speaker" },
+          { event_id: targetEventId, display_name: "Guest B", role: "speaker" },
+        ]),
+      ).resolves.toHaveLength(2);
+    });
+  });
+
   describe("GET /api/events/:eventId/participants", () => {
     it("should retrieve participants without leaking claim token hashes", async () => {
       const res = await request(app)

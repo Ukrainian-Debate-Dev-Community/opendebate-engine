@@ -473,6 +473,22 @@ describe("Tournament Lifecycle Stress-Test", () => {
       expect(res.body.data.user_id).toBe(newlyRegisteredUserId);
     });
 
+    it("a person already in the event cannot claim a second place in it", async () => {
+      const guest = await request(app)
+        .post(`/api/events/${eventId}/participants`)
+        .set("Authorization", `Bearer ${ownerToken}`)
+        .send({ display_name: "Second Guest", role: "speaker" });
+      expect(guest.statusCode).toEqual(201);
+
+      const res = await request(app)
+        .post(`/api/users/claim-participant/${guest.body.data.id}`)
+        .set("Authorization", `Bearer ${newlyRegisteredToken}`)
+        .send({ claim_token: guest.body.data.raw_claim_token });
+
+      expect(res.statusCode).toEqual(409);
+      expect(res.body.message).toMatch(/already a participant/i);
+    });
+
     it("should correctly aggregate and return user statistics based on the tournament results", async () => {
       const res = await request(app)
         .get(`/api/users/${newlyRegisteredUserId}/stats`)

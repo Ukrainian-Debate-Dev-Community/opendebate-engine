@@ -348,6 +348,15 @@ const claimIdentity = async (req, res, next) => {
       throw new AppError("Invalid claim token.", 401);
     }
 
+    // one place per person per event: someone already in it cannot take a second
+    const alreadyIn = await EventParticipant.findOne({
+      where: { event_id: participant.event_id, user_id: userId },
+      transaction,
+    });
+    if (alreadyIn) {
+      throw new AppError("You are already a participant in this event.", 409);
+    }
+
     participant.user_id = userId;
     participant.claim_token_hash = null;
     participant.claim_token_used_at = new Date();
