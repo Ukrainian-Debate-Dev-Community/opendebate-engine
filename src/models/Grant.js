@@ -2,7 +2,7 @@ const { DataTypes } = require("sequelize");
 const { ROLES, ACTIONS } = require("../auth/permissions");
 
 // What a person (subject) holds: a role - admin on the instance, owner of
-// an organisation, tab director of an event - or one action granted in an
+// an organisation, organiser of an event - or one action granted in an
 // event. What each allows: src/auth/permissions.js.
 module.exports = (sequelize) => {
   const Grant = sequelize.define(

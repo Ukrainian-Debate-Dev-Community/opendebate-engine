@@ -4,20 +4,20 @@ const app = require("../src/app");
 const { sequelize, User, Organisation, Event, Grant, EventParticipant } = require("../src/models");
 const { ACTIONS, allows, effectiveActions } = require("../src/auth/permissions");
 
-// src/auth/permissions.js: roles (admin, owner, tab director) hold
+// src/auth/permissions.js: roles (admin, owner, organiser) hold
 // everything in their scope; anyone else holds the actions granted to
 // them one by one; what is hidden is seen by those whose work needs it.
 describe("the permission rules", () => {
   it("roles hold everything in their scope", () => {
     for (const action of ACTIONS) {
-      expect(allows({ roles: ["tab_director"] }, action)).toBe(true);
+      expect(allows({ roles: ["organiser"] }, action)).toBe(true);
       expect(allows({ roles: ["owner"] }, action)).toBe(true);
       expect(allows({ roles: ["admin"] }, action)).toBe(true);
     }
     expect(allows({ roles: ["owner"] }, "event.create")).toBe(true);
-    // a tab director runs one event, never the organisation
-    expect(allows({ roles: ["tab_director"] }, "event.create")).toBe(false);
-    expect(allows({ roles: ["tab_director"] }, "organisation.manage")).toBe(false);
+    // an organiser runs one event, never the organisation
+    expect(allows({ roles: ["organiser"] }, "event.create")).toBe(false);
+    expect(allows({ roles: ["organiser"] }, "organisation.manage")).toBe(false);
   });
 
   it("anyone else holds exactly the actions granted", () => {
@@ -66,7 +66,7 @@ describe("grants in an event", () => {
     const event = { scope: "event", scope_id: eventId };
     await Grant.bulkCreate([
       { subject: people.owner.id, scope: "organisation", scope_id: orgId, role: "owner" },
-      { subject: people.tab.id, ...event, role: "tab_director" },
+      { subject: people.tab.id, ...event, role: "organiser" },
       { subject: people.petro.id, ...event, action: "motions.manage" },
       { subject: people.petro.id, ...event, action: "feedback.manage" },
       { subject: people.anna.id, ...event, action: "participants.manage" },
@@ -91,7 +91,7 @@ describe("grants in an event", () => {
   const grant = (by, body) =>
     request(app).post(`/api/events/${eventId}/grants`).set(as(by)).send(body);
 
-  it("the event: the owner and the tab director edit it; an action holder does not", async () => {
+  it("the event: the owner and the organiser edit it; an action holder does not", async () => {
     expect((await editEvent("owner")).statusCode).toBe(200);
     expect((await editEvent("tab")).statusCode).toBe(200);
     expect((await editEvent("petro")).statusCode).toBe(403);
@@ -146,14 +146,14 @@ describe("grants in an event", () => {
     expect(motions.statusCode).toBe(403);
     expect(motions.body.message).toMatch(/do not hold yourself/);
 
-    const role = await grant("drawer", { targetUserId: people.stranger.id, role: "tab_director" });
+    const role = await grant("drawer", { targetUserId: people.stranger.id, role: "organiser" });
     expect(role.statusCode).toBe(403);
 
     // without roles.grant nothing can be given
     expect((await grant("petro", { targetUserId: people.stranger.id, actions: ["motions.manage"] })).statusCode).toBe(403);
   });
 
-  it("grants: a tab director gives a role or actions; unknown ones are refused", async () => {
+  it("grants: an organiser gives a role or actions; unknown ones are refused", async () => {
     expect((await grant("tab", { targetUserId: people.stranger.id, actions: ["hidden.view"] })).statusCode).toBe(400);
     expect((await grant("tab", { targetUserId: people.stranger.id, role: "convenor" })).statusCode).toBe(400);
     expect((await grant("tab", { targetUserId: people.stranger.id })).statusCode).toBe(400);
@@ -210,7 +210,7 @@ describe("grants in an event", () => {
 
   it("a grant is a role or an action, never both, and fits its scope", async () => {
     const base = { subject: people.stranger.id, scope: "event", scope_id: eventId };
-    await expect(Grant.create({ ...base, role: "tab_director", action: "draw.manage" })).rejects.toThrow(/not both/);
+    await expect(Grant.create({ ...base, role: "organiser", action: "draw.manage" })).rejects.toThrow(/not both/);
     await expect(Grant.create({ ...base, role: "owner" })).rejects.toThrow(/cannot hold/);
     await expect(
       Grant.create({ subject: people.stranger.id, scope: "organisation", scope_id: orgId, action: "draw.manage" }),

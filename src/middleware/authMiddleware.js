@@ -174,7 +174,7 @@ const can = async (user, action, context = {}) => allows(await held(user, contex
 
 // The events among `eventIds` (all in one organisation) where the person
 // may take the action: all of them for an admin or an owner, else those
-// their tab director role or granted actions allow. One query.
+// their organiser role or granted actions allow. One query.
 const eventsAllowing = async (user, action, organisationId, eventIds) => {
   if (eventIds.length === 0) return new Set();
   if (user.isAdmin) return new Set(eventIds);

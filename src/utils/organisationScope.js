@@ -23,7 +23,7 @@ const getCompletedEvents = async (organisationId) => {
 // The events' rooms with each event's hidden rounds only where the
 // requester may see them, as the per-event endpoints do: where their
 // grants let them see silent rounds' results (an admin or owner: every
-// event's; a tab director or someone running the draw, ballots or
+// event's; an organiser or someone running the draw, ballots or
 // results: their events').
 const getVisibleRooms = async (
   user,

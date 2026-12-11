@@ -3,12 +3,12 @@ const AppError = require("../utils/AppError");
 const { ACTIONS, allows } = require("../auth/permissions");
 const { held } = require("../middleware/authMiddleware");
 
-// An event's grants: the tab director role (everything in the event) or
+// An event's grants: the organiser role (everything in the event) or
 // single actions, person by person (src/auth/permissions.js). Nobody
-// grants or revokes what they do not hold themselves; the tab director
-// role only by someone who runs the event as much (an admin, an owner, a
-// tab director). /events/:eventId/organizers is the older name for tab
-// directors.
+// grants or revokes what they do not hold themselves; the organiser
+// role only by someone who runs the event as much (an admin, an owner,
+// an organiser). /events/:eventId/organizers lists and grants organisers
+// only (the older routes).
 
 const inEvent = (eventId) => ({ scope: "event", scope_id: Number(eventId) });
 
@@ -41,7 +41,7 @@ const runsTheEvent = (holding) => allows(holding, "event.manage") && holding.rol
 const askedFor = async (req, { role, actions }) => {
   const asked = [];
   if (role !== undefined && role !== null) {
-    if (role !== "tab_director") throw new AppError("The only event role is tab_director.", 400);
+    if (role !== "organiser") throw new AppError("The only event role is organiser.", 400);
     asked.push({ role });
   }
   for (const action of actions || []) {
@@ -106,7 +106,7 @@ const getEventGrants = async (req, res, next) => {
   }
 };
 
-// POST /events/:eventId/grants { targetUserId, role: "tab_director" } or
+// POST /events/:eventId/grants { targetUserId, role: "organiser" } or
 // { targetUserId, actions: [...] }
 const addEventGrants = async (req, res, next) => {
   try {
@@ -117,7 +117,7 @@ const addEventGrants = async (req, res, next) => {
   }
 };
 
-// DELETE /events/:eventId/grants/:targetUserId[?role=tab_director][?action=...]
+// DELETE /events/:eventId/grants/:targetUserId[?role=organiser][?action=...]
 // - without either: everything the person holds in the event
 const removeEventGrants = async (req, res, next) => {
   try {
@@ -135,12 +135,12 @@ const removeEventGrants = async (req, res, next) => {
   }
 };
 
-// the older organizer routes: tab directors
+// the older organizer routes: organisers
 const getEventOrganizers = async (req, res, next) => {
   try {
     res.status(200).json({
       status: "success",
-      data: await listGrants(req.params.eventId, { role: "tab_director" }),
+      data: await listGrants(req.params.eventId, { role: "organiser" }),
     });
   } catch (error) {
     next(error);
@@ -149,7 +149,7 @@ const getEventOrganizers = async (req, res, next) => {
 
 const addOrganizer = async (req, res, next) => {
   try {
-    const data = await grantTo(req, req.body.targetUserId, { role: "tab_director" });
+    const data = await grantTo(req, req.body.targetUserId, { role: "organiser" });
     res.status(201).json({
       status: "success",
       message: "Organiser role granted successfully.",
@@ -165,7 +165,7 @@ const addOrganizer = async (req, res, next) => {
 
 const removeOrganizer = async (req, res, next) => {
   try {
-    await revokeFrom(req, req.params.targetUserId, { role: "tab_director" });
+    await revokeFrom(req, req.params.targetUserId, { role: "organiser" });
     res.status(200).json({ status: "success", message: "Organiser role revoked successfully." });
   } catch (error) {
     if (error.statusCode === 404) {

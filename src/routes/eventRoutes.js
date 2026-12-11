@@ -34,7 +34,7 @@ router.use("/:eventId/feedback-questions", feedbackQuestionRoutes);
 
 router.get("/:eventId/access", eventController.checkEventAccess);
 
-// the event's grants: the tab director role or single actions
+// the event's grants: the organiser role or single actions
 router.get("/:eventId/grants", organizerController.getEventGrants);
 router.post("/:eventId/grants", allow("roles.grant"), organizerController.addEventGrants);
 router.delete(

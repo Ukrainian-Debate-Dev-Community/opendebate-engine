@@ -1,11 +1,11 @@
 "use strict";
 
 // Who may do what lives in one table: grants (subject, scope, scope_id,
-// role or action). A row holds a role (admin, owner, tab_director) or one
+// role or action). A row holds a role (admin, owner, organiser) or one
 // action granted in an event. It replaces admins, owners and organizers:
 // - admins     -> (user, instance, -, admin)
 // - owners     -> (user, organisation, organisation_id, owner)
-// - organizers -> (user, event, event_id, tab_director)
+// - organizers -> (user, event, event_id, organiser)
 // src/auth/permissions.js says what each role and action allows; one
 // indexed query reads what a person holds for an event.
 // A subject is the person's id; no foreign key to users, since the
@@ -28,7 +28,7 @@ const ROLE_FITS = `COALESCE(
     (scope = 'instance' AND scope_id IS NULL AND role = 'admin')
     OR (scope = 'organisation' AND scope_id IS NOT NULL AND role = 'owner')
     OR (scope = 'event' AND scope_id IS NOT NULL AND (
-      role = 'tab_director'
+      role = 'organiser'
       OR action IN (${ACTIONS.map((a) => `'${a}'`).join(", ")})))),
   false)`;
 
@@ -59,7 +59,7 @@ module.exports = {
       UNION ALL
       SELECT user_id, 'organisation', organisation_id, 'owner', COALESCE(granted_at, now()), now() FROM owners
       UNION ALL
-      SELECT user_id, 'event', event_id, 'tab_director', COALESCE(granted_at, now()), now() FROM organizers
+      SELECT user_id, 'event', event_id, 'organiser', COALESCE(granted_at, now()), now() FROM organizers
       ON CONFLICT DO NOTHING
     `);
 
@@ -113,7 +113,7 @@ module.exports = {
       INSERT INTO organizers (user_id, event_id, granted_at)
       SELECT g.subject, g.scope_id, g.created_at FROM grants g
       JOIN users u ON u.id = g.subject JOIN events e ON e.id = g.scope_id
-      WHERE g.scope = 'event' AND g.role = 'tab_director';
+      WHERE g.scope = 'event' AND g.role = 'organiser';
     `);
     await queryInterface.dropTable("grants");
   },

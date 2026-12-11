@@ -720,7 +720,7 @@ paths:
       tags: [events]
       summary: What the current user holds on this event
       description: >
-        Their roles here (admin, owner, tab_director) and every action they
+        Their roles here (admin, owner, organiser) and every action they
         may take (a role expands to all actions); isPrivileged is true when
         they hold anything at all.
       parameters:
@@ -1281,7 +1281,7 @@ paths:
       summary: Who holds what in the event
       description: >
         One entry per person - their roles and actions here. A grant is the
-        tab_director role (everything in the event) or single actions:
+        organiser role (everything in the event) or single actions:
         event.manage, participants.manage, draw.manage, motions.manage,
         ballot.submit, results.confirm, feedback.manage, roles.grant
         (src/auth/permissions.js). Unreleased motions are seen with
@@ -1294,10 +1294,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [organizers]
-      summary: Grant the tab director role or actions (roles.grant)
+      summary: Grant the organiser role or actions (roles.grant)
       description: >
         Nobody grants what they do not hold themselves (403); the
-        tab_director role only by an admin, an owner or a tab director.
+        organiser role only by an admin, an owner or an organiser.
       requestBody:
         required: true
         content:
@@ -1307,7 +1307,7 @@ paths:
               required: [targetUserId]
               properties:
                 targetUserId: { type: integer }
-                role: { type: string, enum: [tab_director] }
+                role: { type: string, enum: [organiser] }
                 actions:
                   type: array
                   items:
@@ -1333,7 +1333,7 @@ paths:
           schema: { type: integer }
         - name: role
           in: query
-          schema: { type: string, enum: [tab_director] }
+          schema: { type: string, enum: [organiser] }
         - name: action
           in: query
           schema: { type: string }
@@ -1348,15 +1348,15 @@ paths:
       - $ref: "#/components/parameters/eventId"
     get:
       tags: [organizers]
-      summary: List event organizers
+      summary: List the event's organisers
       responses:
         "200": { $ref: "#/components/responses/Success" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [organizers]
-      summary: Make a user the event's tab director (roles.grant)
+      summary: Make a user the event's organiser (roles.grant)
       description: >
-        The older name for the tab director role; `/events/{eventId}/roles`
+        The older route for the organiser role; `/events/{eventId}/grants`
         grants the role or single actions. A `role` field here is ignored.
       requestBody:
         required: true
@@ -1381,7 +1381,7 @@ paths:
   /events/{eventId}/organizers/{targetUserId}:
     delete:
       tags: [organizers]
-      summary: Remove a tab director (roles.grant)
+      summary: Remove an organiser (roles.grant)
       parameters:
         - $ref: "#/components/parameters/eventId"
         - name: targetUserId

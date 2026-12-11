@@ -4,7 +4,7 @@
 //
 // A grant is a role or a single action:
 // - roles: admin (the instance: everything), owner (an organisation:
-//   everything in it), tab_director (an event: everything in it)
+//   everything in it), organiser (an event: everything in it)
 // - actions: granted one by one to anyone else, per event (ACTIONS)
 // A room's chair submits that room's ballot and sets its motion from the
 // draw itself, without a grant (src/middleware/authMiddleware.js).
@@ -18,7 +18,7 @@
 const ROLES = {
   instance: ["admin"],
   organisation: ["owner"],
-  event: ["tab_director"],
+  event: ["organiser"],
 };
 
 // the actions granted one by one, in one event
@@ -52,7 +52,7 @@ const allows = ({ roles = [], actions = [] }, check) => {
   if (!known(check)) throw new Error(`Unknown action '${check}'.`);
   if (roles.includes("admin") || roles.includes("owner")) return true;
   if (ORGANISATION_ACTIONS.includes(check)) return false;
-  if (roles.includes("tab_director")) return true;
+  if (roles.includes("organiser")) return true;
   if (check in SEES) return SEES[check].some((a) => actions.includes(a));
   return actions.includes(check);
 };
