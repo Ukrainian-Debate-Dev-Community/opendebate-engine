@@ -4,7 +4,7 @@
 // role). It replaces admins, owners and organizers:
 // - admins     -> (user, instance, -, admin)
 // - owners     -> (user, organisation, organisation_id, owner)
-// - organizers -> (user, event, event_id, convenor)
+// - organizers -> (user, event, event_id, tab_director)
 // The permission matrix (src/auth/permissions.js) says what each role
 // may do; one indexed query reads a person's roles for an event.
 // A subject is the person's id; no foreign key to users, since the
@@ -13,7 +13,7 @@ const ROLE_FITS = `
   (scope = 'instance' AND scope_id IS NULL AND role = 'admin')
   OR (scope = 'organisation' AND scope_id IS NOT NULL AND role = 'owner')
   OR (scope = 'event' AND scope_id IS NOT NULL
-      AND role IN ('convenor', 'tab_director', 'adjudication_core'))`;
+      AND role IN ('tab_director', 'adjudication_core'))`;
 
 module.exports = {
   async up(queryInterface, Sequelize) {
@@ -41,7 +41,7 @@ module.exports = {
       UNION ALL
       SELECT user_id, 'organisation', organisation_id, 'owner', COALESCE(granted_at, now()), now() FROM owners
       UNION ALL
-      SELECT user_id, 'event', event_id, 'convenor', COALESCE(granted_at, now()), now() FROM organizers
+      SELECT user_id, 'event', event_id, 'tab_director', COALESCE(granted_at, now()), now() FROM organizers
       ON CONFLICT DO NOTHING
     `);
 
@@ -95,7 +95,7 @@ module.exports = {
       INSERT INTO organizers (user_id, event_id, granted_at)
       SELECT g.subject, g.scope_id, g.created_at FROM grants g
       JOIN users u ON u.id = g.subject JOIN events e ON e.id = g.scope_id
-      WHERE g.scope = 'event' AND g.role = 'convenor';
+      WHERE g.scope = 'event' AND g.role = 'tab_director';
     `);
     await queryInterface.dropTable("grants");
   },

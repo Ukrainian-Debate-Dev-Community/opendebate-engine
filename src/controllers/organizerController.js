@@ -2,10 +2,10 @@ const { Grant, User, Event } = require("../models");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../auth/permissions");
 
-// An event's roles are its event grants: convenor, tab director,
-// adjudication core (src/auth/permissions.js says what each may do).
-// /events/:eventId/roles grants and revokes any of them;
-// /events/:eventId/organizers is the older name for convenors.
+// An event's roles are its event grants: tab director (runs the event)
+// and adjudication core (src/auth/permissions.js says what each may do).
+// /events/:eventId/roles grants and revokes either;
+// /events/:eventId/organizers is the older name for tab directors.
 
 const asRole = (grant) => ({
   id: grant.id,
@@ -84,12 +84,12 @@ const removeEventRole = async (req, res, next) => {
   }
 };
 
-// the older organizer routes: convenors
+// the older organizer routes: tab directors
 const getEventOrganizers = async (req, res, next) => {
   try {
     res.status(200).json({
       status: "success",
-      data: await listRoles(req.params.eventId, { role: "convenor" }),
+      data: await listRoles(req.params.eventId, { role: "tab_director" }),
     });
   } catch (error) {
     next(error);
@@ -98,7 +98,7 @@ const getEventOrganizers = async (req, res, next) => {
 
 const addOrganizer = async (req, res, next) => {
   try {
-    const data = await grantRole(req.params.eventId, req.body.targetUserId, "convenor");
+    const data = await grantRole(req.params.eventId, req.body.targetUserId, "tab_director");
     res.status(201).json({
       status: "success",
       message: "Organiser role granted successfully.",
@@ -114,7 +114,7 @@ const addOrganizer = async (req, res, next) => {
 
 const removeOrganizer = async (req, res, next) => {
   try {
-    await revokeRole(req.params.eventId, req.params.targetUserId, "convenor");
+    await revokeRole(req.params.eventId, req.params.targetUserId, "tab_director");
     res.status(200).json({ status: "success", message: "Organiser role revoked successfully." });
   } catch (error) {
     if (error.statusCode === 404) {

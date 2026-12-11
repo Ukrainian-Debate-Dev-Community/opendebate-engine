@@ -6,8 +6,9 @@
 // Roles by scope:
 // - instance: admin - may do everything on this instance
 // - organisation: owner - everything in the organisation's events
-// - event: convenor (runs the event), tab_director (the tab: people,
-//   draw, results), adjudication_core (adjudicators, motions, feedback)
+// - event: tab_director (runs the event: settings, rounds, people, draw,
+//   ballots, results, roles), adjudication_core (adjudicators, motions,
+//   feedback)
 // Room roles come from debate data, not grants: a room's chair submits
 // its ballot and sets its motion (src/middleware/authMiddleware.js).
 //
@@ -17,30 +18,30 @@
 const ROLES = {
   instance: ["admin"],
   organisation: ["owner"],
-  event: ["convenor", "tab_director", "adjudication_core"],
+  event: ["tab_director", "adjudication_core"],
 };
 
 const ACTIONS = {
   // open an event in an organisation
   "event.create": ["owner"],
   // edit, archive or restore the event; its rounds
-  "event.manage": ["owner", "convenor"],
+  "event.manage": ["owner", "tab_director"],
   // participants, teams, conflicts, check-in, eliminations
-  "participants.manage": ["owner", "convenor", "tab_director"],
+  "participants.manage": ["owner", "tab_director"],
   // rooms and allocation
-  "draw.manage": ["owner", "convenor", "tab_director", "adjudication_core"],
+  "draw.manage": ["owner", "tab_director", "adjudication_core"],
   // motions: set and release
-  "motions.manage": ["owner", "convenor", "adjudication_core"],
+  "motions.manage": ["owner", "tab_director", "adjudication_core"],
   // a ballot in any room (a room's chair may in their own)
-  "ballot.submit": ["owner", "convenor", "tab_director"],
+  "ballot.submit": ["owner", "tab_director"],
   // confirm or unconfirm a room's results
-  "results.confirm": ["owner", "convenor", "tab_director"],
+  "results.confirm": ["owner", "tab_director"],
   // feedback questions; reading all feedback
-  "feedback.manage": ["owner", "convenor", "adjudication_core"],
+  "feedback.manage": ["owner", "tab_director", "adjudication_core"],
   // hidden rounds, unreleased motions
-  "hidden.view": ["owner", "convenor", "tab_director", "adjudication_core"],
+  "hidden.view": ["owner", "tab_director", "adjudication_core"],
   // grant and revoke event roles
-  "roles.grant": ["owner", "convenor"],
+  "roles.grant": ["owner", "tab_director"],
   // edit the organisation itself
   "organisation.manage": ["owner"],
 };

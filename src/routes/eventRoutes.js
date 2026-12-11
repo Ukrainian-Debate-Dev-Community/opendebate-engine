@@ -34,7 +34,7 @@ router.use("/:eventId/feedback-questions", feedbackQuestionRoutes);
 
 router.get("/:eventId/access", eventController.checkEventAccess);
 
-// the event's roles (grants): convenor, tab director, adjudication core
+// the event's roles (grants): tab director, adjudication core
 router.get("/:eventId/roles", organizerController.getEventRoles);
 router.post("/:eventId/roles", allow("roles.grant"), organizerController.addEventRole);
 router.delete(

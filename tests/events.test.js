@@ -124,7 +124,7 @@ describe("Event API Endpoints", () => {
     softDeleteEventId = softDeleteEvent.id;
 
     // assign the Organizer to this event
-    await Grant.create({ subject: organizerId, scope: "event", scope_id: softDeleteEventId, role: "convenor" });
+    await Grant.create({ subject: organizerId, scope: "event", scope_id: softDeleteEventId, role: "tab_director" });
 
     await Round.create({
       event_id: softDeleteEventId,

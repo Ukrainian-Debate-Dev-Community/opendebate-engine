@@ -1275,21 +1275,22 @@ paths:
       summary: The event's roles
       description: >
         Who holds which event role. What each role may do is the
-        permission matrix (src/auth/permissions.js): convenor - runs the
-        event; tab_director - people, teams, draw, ballots, results;
-        adjudication_core - draw, motions, feedback. Every role sees hidden
-        rounds and unreleased motions. Organisation owners may do
-        everything in their events; instance admins everything.
+        permission matrix (src/auth/permissions.js): tab_director - runs
+        the event (settings, rounds, people, teams, draw, motions, ballots,
+        results, feedback, roles); adjudication_core - draw, motions,
+        feedback. Both see hidden rounds and unreleased motions.
+        Organisation owners may do everything in their events; instance
+        admins everything.
       parameters:
         - name: role
           in: query
-          schema: { type: string, enum: [convenor, tab_director, adjudication_core] }
+          schema: { type: string, enum: [tab_director, adjudication_core] }
       responses:
         "200": { $ref: "#/components/responses/Success" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [organizers]
-      summary: Grant an event role (owner or convenor)
+      summary: Grant an event role (owner or tab director)
       requestBody:
         required: true
         content:
@@ -1299,7 +1300,7 @@ paths:
               required: [targetUserId, role]
               properties:
                 targetUserId: { type: integer }
-                role: { type: string, enum: [convenor, tab_director, adjudication_core] }
+                role: { type: string, enum: [tab_director, adjudication_core] }
       responses:
         "201": { $ref: "#/components/responses/Success" }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1311,7 +1312,7 @@ paths:
   /events/{eventId}/roles/{targetUserId}/{role}:
     delete:
       tags: [organizers]
-      summary: Revoke an event role (owner or convenor)
+      summary: Revoke an event role (owner or tab director)
       parameters:
         - $ref: "#/components/parameters/eventId"
         - name: targetUserId
@@ -1321,7 +1322,7 @@ paths:
         - name: role
           in: path
           required: true
-          schema: { type: string, enum: [convenor, tab_director, adjudication_core] }
+          schema: { type: string, enum: [tab_director, adjudication_core] }
       responses:
         "200": { $ref: "#/components/responses/Success" }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -1339,9 +1340,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [organizers]
-      summary: Make a user the event's convenor (owner or convenor)
+      summary: Make a user the event's tab director (owner or tab director)
       description: >
-        The older name for the convenor role; `/events/{eventId}/roles`
+        The older name for the tab director role; `/events/{eventId}/roles`
         grants any event role. A `role` field here is ignored.
       requestBody:
         required: true
@@ -1366,7 +1367,7 @@ paths:
   /events/{eventId}/organizers/{targetUserId}:
     delete:
       tags: [organizers]
-      summary: Remove a convenor (owner or convenor)
+      summary: Remove a tab director (owner or tab director)
       parameters:
         - $ref: "#/components/parameters/eventId"
         - name: targetUserId

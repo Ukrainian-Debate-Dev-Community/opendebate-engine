@@ -77,7 +77,7 @@ describe("Organiser API Endpoints", () => {
     });
     eventId = event.id;
 
-    await Grant.create({ subject: existingOrganizer.id, scope: "event", scope_id: eventId, role: "convenor" });
+    await Grant.create({ subject: existingOrganizer.id, scope: "event", scope_id: eventId, role: "tab_director" });
   });
 
   afterAll(async () => {
@@ -111,7 +111,7 @@ describe("Organiser API Endpoints", () => {
 
       // verify in the database
       const checkRecord = await Grant.findOne({
-        where: { scope: "event", scope_id: eventId, subject: targetUserId, role: "convenor" },
+        where: { scope: "event", scope_id: eventId, subject: targetUserId, role: "tab_director" },
       });
       expect(checkRecord).not.toBeNull();
     });
@@ -246,7 +246,7 @@ describe("Organiser API Endpoints", () => {
 
       // verify removal
       const checkRecord = await Grant.findOne({
-        where: { scope: "event", scope_id: eventId, subject: targetUserId, role: "convenor" },
+        where: { scope: "event", scope_id: eventId, subject: targetUserId, role: "tab_director" },
       });
       expect(checkRecord).toBeNull();
     });
