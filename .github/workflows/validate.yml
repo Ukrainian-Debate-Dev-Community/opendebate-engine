@@ -35,7 +35,7 @@ jobs:
 
       - name: actionlint
         if: ${{ !env.ACT }}
-        uses: reviewdog/action-actionlint@cfa6a621f27735ccc88d35af9d0608692fd9b9f7  # v1.80.8
+        uses: reviewdog/action-actionlint@21b0d2b49e827194ccb5d015624c00b5a84c093b  # v1.85.0
 
       - name: hadolint
         if: ${{ !env.ACT }}
@@ -43,7 +43,7 @@ jobs:
         with:
           dockerfile: Dockerfile
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
