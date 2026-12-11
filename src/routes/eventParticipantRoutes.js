@@ -1,26 +1,26 @@
 const express = require("express");
 const router = express.Router({ mergeParams: true });
 const participantController = require("../controllers/eventParticipantController");
-const { restrictToOwnOrg } = require("../middleware/authMiddleware");
+const { allow } = require("../middleware/authMiddleware");
 
 // inherited path /api/events/:eventId/participants
 router.get("/", participantController.getEventParticipants);
 router.post("/", participantController.addParticipant);
 router.put(
   "/:participantId",
-  restrictToOwnOrg,
+  allow("participants.manage"),
   participantController.updateParticipant,
 );
 // auth handled in the controller (organiser or self)
 router.patch("/:participantId/check-in", participantController.updateCheckIn);
 router.delete(
   "/:participantId",
-  restrictToOwnOrg,
+  allow("participants.manage"),
   participantController.removeParticipant,
 );
 router.patch(
   "/:participantId/restore",
-  restrictToOwnOrg,
+  allow("participants.manage"),
   participantController.restoreParticipant,
 );
 

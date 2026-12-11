@@ -3,11 +3,11 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Owner,
   Organisation,
   Event,
   Round,
   Team,
+  Grant,
 } = require("../src/models");
 const jwt = require("jsonwebtoken");
 
@@ -29,7 +29,7 @@ describe("Opt-in list pagination", () => {
     );
 
     const org = await Organisation.create({ name: "Pagination Org" });
-    await Owner.create({ user_id: ownerUser.id, organisation_id: org.id });
+    await Grant.create({ subject: ownerUser.id, scope: "organisation", scope_id: org.id, role: "owner" });
 
     const event = await Event.create({
       organisation_id: org.id,

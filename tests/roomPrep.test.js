@@ -4,13 +4,13 @@ const {
   sequelize,
   User,
   Organisation,
-  Owner,
   Event,
   Round,
   Format,
   Room,
   EventParticipant,
   RoomAdjudicator,
+  Grant,
 } = require("../src/models");
 const jwt = require("jsonwebtoken");
 
@@ -51,7 +51,7 @@ describe("Room prep end time", () => {
     randomToken = sign(random.id);
 
     const org = await Organisation.create({ name: "Prep Org" });
-    await Owner.create({ user_id: owner.id, organisation_id: org.id });
+    await Grant.create({ subject: owner.id, scope: "organisation", scope_id: org.id, role: "owner" });
     const event = await Event.create({
       organisation_id: org.id,
       name: "Prep Event",

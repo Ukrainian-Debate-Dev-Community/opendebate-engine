@@ -4,7 +4,6 @@ const {
   sequelize,
   User,
   Organisation,
-  Owner,
   Event,
   Round,
   Format,
@@ -15,6 +14,7 @@ const {
   RoomSpeaker,
   RoomAdjudicator,
   Score,
+  Grant,
 } = require("../src/models");
 const jwt = require("jsonwebtoken");
 
@@ -54,7 +54,7 @@ describe("Standings API Endpoints", () => {
     );
 
     const org = await Organisation.create({ name: "Standings Org" });
-    await Owner.create({ user_id: orgOwner.id, organisation_id: org.id });
+    await Grant.create({ subject: orgOwner.id, scope: "organisation", scope_id: org.id, role: "owner" });
 
     const event = await Event.create({
       organisation_id: org.id,

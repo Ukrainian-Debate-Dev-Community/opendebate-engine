@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const {
   User,
-  Admin,
+  Grant,
   Event,
   EventParticipant,
   sequelize,
@@ -77,7 +77,9 @@ const login = async (req, res, next) => {
       throw new AppError("Invalid credentials.", 401);
     }
 
-    const adminRecord = await Admin.findOne({ where: { user_id: user.id } });
+    const adminRecord = await Grant.findOne({
+      where: { subject: user.id, scope: "instance", role: "admin" },
+    });
     const token = signToken(user.id, !!adminRecord);
 
     res.status(200).json({

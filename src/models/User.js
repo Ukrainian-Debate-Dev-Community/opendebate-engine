@@ -26,22 +26,8 @@ module.exports = (sequelize) => {
   );
 
   User.associate = (models) => {
-    // cascade role deletion (admin, owner, waitlist)
-    User.hasOne(models.Admin, { foreignKey: "user_id", onDelete: "CASCADE" });
-    User.belongsToMany(models.Organisation, {
-      through: models.Owner,
-      as: "OwnedOrganisations",
-      foreignKey: "user_id",
-      otherKey: "organisation_id",
-      onDelete: "CASCADE",
-    });
-    User.belongsToMany(models.Event, {
-      through: models.Organizer,
-      as: "OrganizedEvents",
-      foreignKey: "user_id",
-      otherKey: "event_id",
-      onDelete: "CASCADE",
-    });
+    // the person's roles (src/auth/permissions.js)
+    User.hasMany(models.Grant, { foreignKey: "subject", constraints: false });
     User.hasMany(models.EventParticipant, {
       foreignKey: "user_id",
       onDelete: "SET NULL", // will become "guest"

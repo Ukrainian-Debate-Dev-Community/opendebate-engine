@@ -5,8 +5,8 @@ const {
   User,
   Organisation,
   Event,
-  Owner,
   Round,
+  Grant,
 } = require("../src/models");
 const jwt = require("jsonwebtoken");
 
@@ -36,7 +36,7 @@ describe("Round API Endpoints", () => {
 
     // create an Organisation and assign Owner
     const org = await Organisation.create({ name: "Debate Test Org" });
-    await Owner.create({ user_id: user.id, organisation_id: org.id });
+    await Grant.create({ subject: user.id, scope: "organisation", scope_id: org.id, role: "owner" });
 
     // create an Active Event
     const activeEvent = await Event.create({
@@ -149,7 +149,7 @@ describe("Round API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
   });
@@ -211,7 +211,7 @@ describe("Round API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
 
@@ -319,7 +319,7 @@ describe("Round API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
 

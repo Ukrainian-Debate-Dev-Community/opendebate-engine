@@ -433,7 +433,7 @@ paths:
   /organisations/{organisationId}/owners:
     post:
       tags: [organisations]
-      summary: Add an owner (Owner)
+      summary: Add an owner (Admin)
       parameters:
         - $ref: "#/components/parameters/organisationId"
       requestBody:
@@ -622,7 +622,9 @@ paths:
                 name: { type: string }
                 start_date: { type: string, format: date, nullable: true }
                 end_date: { type: string, format: date, nullable: true }
-                is_ranked: { type: boolean }
+                is_ranked:
+                  type: boolean
+                  description: Whether results count toward ratings - an admin's decision (403 otherwise)
                 format:
                   type: string
                   nullable: true
@@ -675,7 +677,9 @@ paths:
                 status:
                   type: string
                   enum: [scheduled, in_progress, completed]
-                is_ranked: { type: boolean }
+                is_ranked:
+                  type: boolean
+                  description: Whether results count toward ratings - an admin's decision (403 otherwise)
                 format:
                   type: string
                   nullable: true
@@ -714,12 +718,16 @@ paths:
   /events/{eventId}/access:
     get:
       tags: [events]
-      summary: Server-side privilege check for the current user on this event
+      summary: What the current user holds on this event
+      description: >
+        Their roles here (admin, owner, organiser) and every action they
+        may take (a role expands to all actions); isPrivileged is true when
+        they hold anything at all.
       parameters:
         - $ref: "#/components/parameters/eventId"
       responses:
         "200":
-          description: Privilege flag
+          description: Roles and actions
           content:
             application/json:
               schema:
@@ -730,6 +738,8 @@ paths:
                     type: object
                     properties:
                       isPrivileged: { type: boolean }
+                      roles: { type: array, items: { type: string } }
+                      actions: { type: array, items: { type: string } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -1263,21 +1273,91 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
 
   # ─── organizers (event-scoped) ───
-  /events/{eventId}/organizers:
+  /events/{eventId}/grants:
     parameters:
       - $ref: "#/components/parameters/eventId"
     get:
       tags: [organizers]
-      summary: List event organizers
+      summary: Who holds what in the event
+      description: >
+        One entry per person - their roles and actions here. A grant is the
+        organiser role (everything in the event) or single actions:
+        event.manage, participants.manage, draw.manage, motions.manage,
+        ballot.submit, results.confirm, feedback.manage, roles.grant
+        (src/auth/permissions.js). Unreleased motions are seen with
+        motions.manage; silent rounds' results with draw.manage,
+        ballot.submit or results.confirm. Owners and admins hold
+        everything; a room's chair submits that room's ballot and sets its
+        motion without a grant.
       responses:
         "200": { $ref: "#/components/responses/Success" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [organizers]
-      summary: Delegate event management to a user (Owner)
+      summary: Grant the organiser role or actions (roles.grant)
       description: >
-        Every organizer has the same rights. A `role` field in the body is
-        accepted and ignored: the engine keeps no organizer roles.
+        Nobody grants what they do not hold themselves (403); the
+        organiser role only by an admin, an owner or an organiser.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUserId]
+              properties:
+                targetUserId: { type: integer }
+                role: { type: string, enum: [organiser] }
+                actions:
+                  type: array
+                  items:
+                    type: string
+                    enum: [event.manage, participants.manage, draw.manage, motions.manage, ballot.submit, results.confirm, feedback.manage, roles.grant]
+      responses:
+        "201": { $ref: "#/components/responses/Success" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /events/{eventId}/grants/{targetUserId}:
+    delete:
+      tags: [organizers]
+      summary: Revoke a role, an action, or everything the person holds (roles.grant)
+      parameters:
+        - $ref: "#/components/parameters/eventId"
+        - name: targetUserId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: role
+          in: query
+          schema: { type: string, enum: [organiser] }
+        - name: action
+          in: query
+          schema: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Success" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /events/{eventId}/organizers:
+    parameters:
+      - $ref: "#/components/parameters/eventId"
+    get:
+      tags: [organizers]
+      summary: List the event's organisers
+      responses:
+        "200": { $ref: "#/components/responses/Success" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [organizers]
+      summary: Make a user the event's organiser (roles.grant)
+      description: >
+        The older route for the organiser role; `/events/{eventId}/grants`
+        grants the role or single actions. A `role` field here is ignored.
       requestBody:
         required: true
         content:
@@ -1301,7 +1381,7 @@ paths:
   /events/{eventId}/organizers/{targetUserId}:
     delete:
       tags: [organizers]
-      summary: Remove an organizer (Owner)
+      summary: Remove an organiser (roles.grant)
       parameters:
         - $ref: "#/components/parameters/eventId"
         - name: targetUserId

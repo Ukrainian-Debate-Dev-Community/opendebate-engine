@@ -17,7 +17,7 @@ const {
   sequelize,
 } = require("../models");
 const AppError = require("../utils/AppError");
-const { hasEventPrivilege } = require("../middleware/authMiddleware");
+const { can } = require("../middleware/authMiddleware");
 const { feedbackScore } = require("../utils/feedbackForm");
 const {
   getCompletedEvents,
@@ -188,11 +188,7 @@ const getSpeakerStats = async (req, res, next) => {
     const { eventId } = req.params;
     await requireEvent(eventId);
 
-    const isAuthorised = await hasEventPrivilege(
-      req.user.id,
-      req.user.isAdmin,
-      Number(eventId),
-    );
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     const rooms = await getFinalRooms(eventId, isAuthorised);
     const roomIds = rooms.map((r) => r.id);
@@ -267,11 +263,7 @@ const getTeamStats = async (req, res, next) => {
     const { eventId } = req.params;
     await requireEvent(eventId);
 
-    const isAuthorised = await hasEventPrivilege(
-      req.user.id,
-      req.user.isAdmin,
-      Number(eventId),
-    );
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     const rooms = await getFinalRooms(eventId, isAuthorised);
     const roomIds = rooms.map((r) => r.id);
@@ -340,11 +332,7 @@ const getAdjudicatorStats = async (req, res, next) => {
     const { eventId } = req.params;
     await requireEvent(eventId);
 
-    const isAuthorised = await hasEventPrivilege(
-      req.user.id,
-      req.user.isAdmin,
-      Number(eventId),
-    );
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     const rooms = await getFinalRooms(eventId, isAuthorised);
     const roomIds = rooms.map((r) => r.id);
