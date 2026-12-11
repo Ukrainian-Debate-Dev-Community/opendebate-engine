@@ -50,7 +50,7 @@ const getMotions = async (req, res, next) => {
 
     // reuse shared privilege check instead of re-implementing owner/organiser
     // climbing here. Admin/owner/organiser see unreleased motions in full.
-    const isAuthorisedViewer = await can(req.user, "hidden.view", { eventId: Number(eventId) });
+    const isAuthorisedViewer = await can(req.user, "see.motions", { eventId: Number(eventId) });
 
     const processedMotions = motions.map((motion) => {
       if (motion.is_released || isAuthorisedViewer) {
@@ -85,7 +85,7 @@ const getMotionById = async (req, res, next) => {
       return res.status(200).json({ status: "success", data: motion });
     }
 
-    const isAuthorisedViewer = await can(req.user, "hidden.view", { eventId: Number(eventId) });
+    const isAuthorisedViewer = await can(req.user, "see.motions", { eventId: Number(eventId) });
 
     if (isAuthorisedViewer) {
       return res.status(200).json({ status: "success", data: motion });

@@ -1,56 +1,63 @@
-// The permission matrix: who may do what in a debate. One fixed table,
-// the same on every engine instance - the "certified" part of the
-// engine. A client decides who holds which role (it grants them); the
-// engine decides what a role allows.
+// Who may do what in a debate: the same rules on every engine instance -
+// the "certified" part of the engine. A client decides who holds what
+// (it grants it); the engine decides what that allows.
 //
-// Roles by scope:
-// - instance: admin - may do everything on this instance
-// - organisation: owner - everything in the organisation's events
-// - event: tab_director (runs the event: settings, rounds, people, draw,
-//   ballots, results, roles), adjudication_core (adjudicators, motions,
-//   feedback)
-// Room roles come from debate data, not grants: a room's chair submits
-// its ballot and sets its motion (src/middleware/authMiddleware.js).
+// A grant is a role or a single action:
+// - roles: admin (the instance: everything), owner (an organisation:
+//   everything in it), tab_director (an event: everything in it)
+// - actions: granted one by one to anyone else, per event (ACTIONS)
+// A room's chair submits that room's ballot and sets its motion from the
+// draw itself, without a grant (src/middleware/authMiddleware.js).
 //
-// Admin only, whatever the grants: rating an event (is_ranked),
-// formats, owners, merging people.
+// What stays hidden (unreleased motions, silent rounds' results) is seen
+// by those whose work needs it (SEES); nobody is granted "seeing" alone.
+//
+// Admin only, whatever the grants: rating an event (is_ranked), owners,
+// formats, merging people.
 
 const ROLES = {
   instance: ["admin"],
   organisation: ["owner"],
-  event: ["tab_director", "adjudication_core"],
+  event: ["tab_director"],
 };
 
-const ACTIONS = {
-  // open an event in an organisation
-  "event.create": ["owner"],
-  // edit, archive or restore the event; its rounds
-  "event.manage": ["owner", "tab_director"],
-  // participants, teams, conflicts, check-in, eliminations
-  "participants.manage": ["owner", "tab_director"],
-  // rooms and allocation
-  "draw.manage": ["owner", "tab_director", "adjudication_core"],
-  // motions: set and release
-  "motions.manage": ["owner", "tab_director", "adjudication_core"],
-  // a ballot in any room (a room's chair may in their own)
-  "ballot.submit": ["owner", "tab_director"],
-  // confirm or unconfirm a room's results
-  "results.confirm": ["owner", "tab_director"],
-  // feedback questions; reading all feedback
-  "feedback.manage": ["owner", "tab_director", "adjudication_core"],
-  // hidden rounds, unreleased motions
-  "hidden.view": ["owner", "tab_director", "adjudication_core"],
-  // grant and revoke event roles
-  "roles.grant": ["owner", "tab_director"],
-  // edit the organisation itself
-  "organisation.manage": ["owner"],
+// the actions granted one by one, in one event
+const ACTIONS = [
+  "event.manage", // the event, its settings and rounds
+  "participants.manage", // people, teams, conflicts, check-in
+  "draw.manage", // the draw: rooms, seats, judges
+  "motions.manage", // set and release motions
+  "ballot.submit", // enter or fix a ballot in any room
+  "results.confirm", // confirm or unconfirm results
+  "feedback.manage", // feedback questions; read all feedback
+  "roles.grant", // give others the actions one holds
+];
+
+// owners and admins only (no event to grant them in)
+const ORGANISATION_ACTIONS = ["event.create", "organisation.manage"];
+
+// what is hidden, and the actions whose work needs to see it
+const SEES = {
+  "see.motions": ["motions.manage"],
+  "see.results": ["draw.manage", "ballot.submit", "results.confirm"],
 };
 
-// whether these roles allow the action
-const allows = (roles, action) => {
-  const allowed = ACTIONS[action];
-  if (!allowed) throw new Error(`Unknown action '${action}'.`);
-  return roles.includes("admin") || roles.some((role) => allowed.includes(role));
+const known = (check) =>
+  ACTIONS.includes(check) || ORGANISATION_ACTIONS.includes(check) || check in SEES;
+
+// Whether what a person holds here allows the check: `held` is
+// { roles: [...], actions: [...] } from their grants on this event, its
+// organisation and the instance.
+const allows = ({ roles = [], actions = [] }, check) => {
+  if (!known(check)) throw new Error(`Unknown action '${check}'.`);
+  if (roles.includes("admin") || roles.includes("owner")) return true;
+  if (ORGANISATION_ACTIONS.includes(check)) return false;
+  if (roles.includes("tab_director")) return true;
+  if (check in SEES) return SEES[check].some((a) => actions.includes(a));
+  return actions.includes(check);
 };
 
-module.exports = { ROLES, ACTIONS, allows };
+// every action a person holds here, as the API reports it
+const effectiveActions = (held) => ACTIONS.filter((a) => allows(held, a));
+
+module.exports = { ROLES, ACTIONS, ORGANISATION_ACTIONS, SEES, allows, effectiveActions };

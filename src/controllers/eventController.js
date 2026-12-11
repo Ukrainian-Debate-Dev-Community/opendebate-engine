@@ -22,10 +22,20 @@ const formatIdOf = async (code) => {
 
 const checkEventAccess = async (req, res, next) => {
   try {
-    const { can } = require("../middleware/authMiddleware");
-    const isPrivileged = await can(req.user, "hidden.view", { eventId: req.params.eventId });
+    // what the person holds here: roles, and every action they may take
+    const { held } = require("../middleware/authMiddleware");
+    const { effectiveActions } = require("../auth/permissions");
+    const holding = await held(req.user, { eventId: req.params.eventId });
+    const actions = effectiveActions(holding);
 
-    res.status(200).json({ status: "success", data: { isPrivileged } });
+    res.status(200).json({
+      status: "success",
+      data: {
+        isPrivileged: holding.roles.length > 0 || actions.length > 0,
+        roles: holding.roles,
+        actions,
+      },
+    });
   } catch (error) {
     next(error);
   }

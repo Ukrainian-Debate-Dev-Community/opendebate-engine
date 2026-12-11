@@ -1,9 +1,9 @@
 const { DataTypes } = require("sequelize");
-const { ROLES } = require("../auth/permissions");
+const { ROLES, ACTIONS } = require("../auth/permissions");
 
-// A role a person (subject) holds: on the instance (admin), on an
-// organisation (owner) or on an event (tab director, adjudication
-// core). What each role may do: src/auth/permissions.js.
+// What a person (subject) holds: a role - admin on the instance, owner of
+// an organisation, tab director of an event - or one action granted in an
+// event. What each allows: src/auth/permissions.js.
 module.exports = (sequelize) => {
   const Grant = sequelize.define(
     "Grant",
@@ -16,7 +16,8 @@ module.exports = (sequelize) => {
         validate: { isIn: [Object.keys(ROLES)] },
       },
       scope_id: { type: DataTypes.INTEGER, allowNull: true },
-      role: { type: DataTypes.STRING(30), allowNull: false },
+      role: { type: DataTypes.STRING(30), allowNull: true },
+      action: { type: DataTypes.STRING(40), allowNull: true },
     },
     {
       tableName: "grants",
@@ -28,9 +29,15 @@ module.exports = (sequelize) => {
         { name: "grants_subject", fields: ["subject"] },
       ],
       validate: {
-        roleFitsScope() {
-          if (!(ROLES[this.scope] || []).includes(this.role)) {
+        roleOrActionFitsScope() {
+          if ((this.role == null) === (this.action == null)) {
+            throw new Error("A grant holds a role or an action, not both.");
+          }
+          if (this.role != null && !(ROLES[this.scope] || []).includes(this.role)) {
             throw new Error(`A ${this.scope} grant cannot hold the role '${this.role}'.`);
+          }
+          if (this.action != null && (this.scope !== "event" || !ACTIONS.includes(this.action))) {
+            throw new Error(`'${this.action}' is not an action granted in an event.`);
           }
           if ((this.scope === "instance") !== (this.scope_id == null)) {
             throw new Error("Only an instance grant has no scope_id.");

@@ -718,12 +718,16 @@ paths:
   /events/{eventId}/access:
     get:
       tags: [events]
-      summary: Server-side privilege check for the current user on this event
+      summary: What the current user holds on this event
+      description: >
+        Their roles here (admin, owner, tab_director) and every action they
+        may take (a role expands to all actions); isPrivileged is true when
+        they hold anything at all.
       parameters:
         - $ref: "#/components/parameters/eventId"
       responses:
         "200":
-          description: Privilege flag
+          description: Roles and actions
           content:
             application/json:
               schema:
@@ -734,6 +738,8 @@ paths:
                     type: object
                     properties:
                       isPrivileged: { type: boolean }
+                      roles: { type: array, items: { type: string } }
+                      actions: { type: array, items: { type: string } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -1267,40 +1273,46 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
 
   # ─── organizers (event-scoped) ───
-  /events/{eventId}/roles:
+  /events/{eventId}/grants:
     parameters:
       - $ref: "#/components/parameters/eventId"
     get:
       tags: [organizers]
-      summary: The event's roles
+      summary: Who holds what in the event
       description: >
-        Who holds which event role. What each role may do is the
-        permission matrix (src/auth/permissions.js): tab_director - runs
-        the event (settings, rounds, people, teams, draw, motions, ballots,
-        results, feedback, roles); adjudication_core - draw, motions,
-        feedback. Both see hidden rounds and unreleased motions.
-        Organisation owners may do everything in their events; instance
-        admins everything.
-      parameters:
-        - name: role
-          in: query
-          schema: { type: string, enum: [tab_director, adjudication_core] }
+        One entry per person - their roles and actions here. A grant is the
+        tab_director role (everything in the event) or single actions:
+        event.manage, participants.manage, draw.manage, motions.manage,
+        ballot.submit, results.confirm, feedback.manage, roles.grant
+        (src/auth/permissions.js). Unreleased motions are seen with
+        motions.manage; silent rounds' results with draw.manage,
+        ballot.submit or results.confirm. Owners and admins hold
+        everything; a room's chair submits that room's ballot and sets its
+        motion without a grant.
       responses:
         "200": { $ref: "#/components/responses/Success" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [organizers]
-      summary: Grant an event role (owner or tab director)
+      summary: Grant the tab director role or actions (roles.grant)
+      description: >
+        Nobody grants what they do not hold themselves (403); the
+        tab_director role only by an admin, an owner or a tab director.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [targetUserId, role]
+              required: [targetUserId]
               properties:
                 targetUserId: { type: integer }
-                role: { type: string, enum: [tab_director, adjudication_core] }
+                role: { type: string, enum: [tab_director] }
+                actions:
+                  type: array
+                  items:
+                    type: string
+                    enum: [event.manage, participants.manage, draw.manage, motions.manage, ballot.submit, results.confirm, feedback.manage, roles.grant]
       responses:
         "201": { $ref: "#/components/responses/Success" }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1309,10 +1321,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
-  /events/{eventId}/roles/{targetUserId}/{role}:
+  /events/{eventId}/grants/{targetUserId}:
     delete:
       tags: [organizers]
-      summary: Revoke an event role (owner or tab director)
+      summary: Revoke a role, an action, or everything the person holds (roles.grant)
       parameters:
         - $ref: "#/components/parameters/eventId"
         - name: targetUserId
@@ -1320,9 +1332,11 @@ paths:
           required: true
           schema: { type: integer }
         - name: role
-          in: path
-          required: true
-          schema: { type: string, enum: [tab_director, adjudication_core] }
+          in: query
+          schema: { type: string, enum: [tab_director] }
+        - name: action
+          in: query
+          schema: { type: string }
       responses:
         "200": { $ref: "#/components/responses/Success" }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -1340,10 +1354,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [organizers]
-      summary: Make a user the event's tab director (owner or tab director)
+      summary: Make a user the event's tab director (roles.grant)
       description: >
         The older name for the tab director role; `/events/{eventId}/roles`
-        grants any event role. A `role` field here is ignored.
+        grants the role or single actions. A `role` field here is ignored.
       requestBody:
         required: true
         content:
@@ -1367,7 +1381,7 @@ paths:
   /events/{eventId}/organizers/{targetUserId}:
     delete:
       tags: [organizers]
-      summary: Remove a tab director (owner or tab director)
+      summary: Remove a tab director (roles.grant)
       parameters:
         - $ref: "#/components/parameters/eventId"
         - name: targetUserId

@@ -34,13 +34,13 @@ router.use("/:eventId/feedback-questions", feedbackQuestionRoutes);
 
 router.get("/:eventId/access", eventController.checkEventAccess);
 
-// the event's roles (grants): tab director, adjudication core
-router.get("/:eventId/roles", organizerController.getEventRoles);
-router.post("/:eventId/roles", allow("roles.grant"), organizerController.addEventRole);
+// the event's grants: the tab director role or single actions
+router.get("/:eventId/grants", organizerController.getEventGrants);
+router.post("/:eventId/grants", allow("roles.grant"), organizerController.addEventGrants);
 router.delete(
-  "/:eventId/roles/:targetUserId/:role",
+  "/:eventId/grants/:targetUserId",
   allow("roles.grant"),
-  organizerController.removeEventRole,
+  organizerController.removeEventGrants,
 );
 
 // creating round and reading all

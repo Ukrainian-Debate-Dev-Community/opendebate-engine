@@ -31,7 +31,7 @@ const getSwingTeamIds = async (eventId) => {
 const getTeamStandings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const isAuthorised = await can(req.user, "hidden.view", { eventId: Number(eventId) });
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     // swing teams occupy room slots but never appear in standings
     const teams = await Team.findAll({
@@ -71,7 +71,7 @@ const getTeamStandings = async (req, res, next) => {
 const getSpeakerStandings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const isAuthorised = await can(req.user, "hidden.view", { eventId: Number(eventId) });
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     const speakers = await EventParticipant.findAll({
       where: { event_id: eventId, role: "speaker" },
@@ -133,7 +133,7 @@ const getSpeakerStandings = async (req, res, next) => {
 const getCalculatedTeamStandings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const isAuthorised = await can(req.user, "hidden.view", { eventId: Number(eventId) });
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     // swing teams still count toward room sizes below, but earn no standings
     const teams = await Team.findAll({
@@ -182,7 +182,7 @@ const getCalculatedTeamStandings = async (req, res, next) => {
 const getCalculatedSpeakerStandings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const isAuthorised = await can(req.user, "hidden.view", { eventId: Number(eventId) });
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     const speakers = await EventParticipant.findAll({
       where: { event_id: eventId, role: "speaker" },

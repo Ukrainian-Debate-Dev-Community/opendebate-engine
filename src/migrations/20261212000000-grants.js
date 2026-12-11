@@ -1,19 +1,36 @@
 "use strict";
 
 // Who may do what lives in one table: grants (subject, scope, scope_id,
-// role). It replaces admins, owners and organizers:
+// role or action). A row holds a role (admin, owner, tab_director) or one
+// action granted in an event. It replaces admins, owners and organizers:
 // - admins     -> (user, instance, -, admin)
 // - owners     -> (user, organisation, organisation_id, owner)
 // - organizers -> (user, event, event_id, tab_director)
-// The permission matrix (src/auth/permissions.js) says what each role
-// may do; one indexed query reads a person's roles for an event.
+// src/auth/permissions.js says what each role and action allows; one
+// indexed query reads what a person holds for an event.
 // A subject is the person's id; no foreign key to users, since the
 // client's own user ids become the subjects later (R2.3c-2).
-const ROLE_FITS = `
-  (scope = 'instance' AND scope_id IS NULL AND role = 'admin')
-  OR (scope = 'organisation' AND scope_id IS NOT NULL AND role = 'owner')
-  OR (scope = 'event' AND scope_id IS NOT NULL
-      AND role IN ('tab_director', 'adjudication_core'))`;
+const ACTIONS = [
+  "event.manage",
+  "participants.manage",
+  "draw.manage",
+  "motions.manage",
+  "ballot.submit",
+  "results.confirm",
+  "feedback.manage",
+  "roles.grant",
+];
+// COALESCE: a check that comes out NULL would pass, and a NULL role or
+// action makes the comparisons NULL - so NULL counts as a refusal
+const ROLE_FITS = `COALESCE(
+  (role IS NULL) <> (action IS NULL)
+  AND (
+    (scope = 'instance' AND scope_id IS NULL AND role = 'admin')
+    OR (scope = 'organisation' AND scope_id IS NOT NULL AND role = 'owner')
+    OR (scope = 'event' AND scope_id IS NOT NULL AND (
+      role = 'tab_director'
+      OR action IN (${ACTIONS.map((a) => `'${a}'`).join(", ")})))),
+  false)`;
 
 module.exports = {
   async up(queryInterface, Sequelize) {
@@ -22,7 +39,8 @@ module.exports = {
       subject: { type: Sequelize.INTEGER, allowNull: false },
       scope: { type: Sequelize.STRING(20), allowNull: false },
       scope_id: { type: Sequelize.INTEGER, allowNull: true },
-      role: { type: Sequelize.STRING(30), allowNull: false },
+      role: { type: Sequelize.STRING(30), allowNull: true },
+      action: { type: Sequelize.STRING(40), allowNull: true },
       created_at: { type: Sequelize.DATE, allowNull: false, defaultValue: Sequelize.NOW },
       updated_at: { type: Sequelize.DATE, allowNull: false, defaultValue: Sequelize.NOW },
     });
@@ -30,7 +48,7 @@ module.exports = {
       `ALTER TABLE grants ADD CONSTRAINT grants_role_fits CHECK (${ROLE_FITS})`,
     );
     await queryInterface.sequelize.query(
-      `CREATE UNIQUE INDEX grants_unique ON grants (subject, scope, COALESCE(scope_id, 0), role)`,
+      `CREATE UNIQUE INDEX grants_unique ON grants (subject, scope, COALESCE(scope_id, 0), COALESCE(role, ''), COALESCE(action, ''))`,
     );
     await queryInterface.sequelize.query(`CREATE INDEX grants_scope ON grants (scope, scope_id)`);
     await queryInterface.sequelize.query(`CREATE INDEX grants_subject ON grants (subject)`);

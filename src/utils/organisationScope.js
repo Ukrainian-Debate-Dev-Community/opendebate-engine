@@ -22,7 +22,9 @@ const getCompletedEvents = async (organisationId) => {
 
 // The events' rooms with each event's hidden rounds only where the
 // requester may see them, as the per-event endpoints do: where their
-// roles allow hidden.view (an admin or owner: every event's).
+// grants let them see silent rounds' results (an admin or owner: every
+// event's; a tab director or someone running the draw, ballots or
+// results: their events').
 const getVisibleRooms = async (
   user,
   organisationId,
@@ -33,7 +35,7 @@ const getVisibleRooms = async (
 
   // required here: the middleware requires the models, as this does
   const { eventsAllowing } = require("../middleware/authMiddleware");
-  const privileged = await eventsAllowing(user, "hidden.view", organisationId, eventIds);
+  const privileged = await eventsAllowing(user, "see.results", organisationId, eventIds);
 
   const open = eventIds.filter((id) => !privileged.has(id));
   const [hidden, shown] = await Promise.all([

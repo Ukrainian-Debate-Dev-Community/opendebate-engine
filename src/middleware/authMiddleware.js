@@ -12,7 +12,7 @@ const {
   sequelize,
 } = require("../models");
 const AppError = require("../utils/AppError");
-const { allows, ACTIONS } = require("../auth/permissions");
+const { allows } = require("../auth/permissions");
 
 // base Authenticator
 const verifyToken = async (req, res, next) => {
@@ -121,61 +121,60 @@ const resolveEventId = async (req) => {
   return eventId;
 };
 
-// A person's roles here: their event, organisation and instance grants
-// in one indexed query. null when the event (or organisation) does not
-// exist; archived ones count.
-const eventRoles = async (subject, eventId) => {
+// What a person holds here - roles and actions from their event,
+// organisation and instance grants - in one indexed query. null when the
+// event (or organisation) does not exist; archived ones count.
+const HELD = `
+  SELECT
+    ARRAY(SELECT g.role FROM grants g WHERE g.role IS NOT NULL AND ##) AS roles,
+    ARRAY(SELECT g.action FROM grants g WHERE g.action IS NOT NULL AND ##) AS actions`;
+
+const heldOnEvent = async (subject, eventId) => {
+  const where = `g.subject = :subject AND (
+    g.scope = 'instance'
+    OR (g.scope = 'organisation' AND g.scope_id = e.organisation_id)
+    OR (g.scope = 'event' AND g.scope_id = e.id))`;
   const [rows] = await sequelize.query(
-    `SELECT ARRAY(
-       SELECT g.role FROM grants g
-       WHERE g.subject = :subject AND (
-         g.scope = 'instance'
-         OR (g.scope = 'organisation' AND g.scope_id = e.organisation_id)
-         OR (g.scope = 'event' AND g.scope_id = e.id))
-     ) AS roles
-     FROM events e WHERE e.id = :eventId`,
+    `${HELD.replaceAll("##", where)} FROM events e WHERE e.id = :eventId`,
     { replacements: { subject, eventId } },
   );
-  return rows.length ? rows[0].roles : null;
+  return rows.length ? rows[0] : null;
 };
 
-const organisationRoles = async (subject, organisationId) => {
+const heldOnOrganisation = async (subject, organisationId) => {
+  const where = `g.subject = :subject AND (
+    g.scope = 'instance'
+    OR (g.scope = 'organisation' AND g.scope_id = o.id))`;
   const [rows] = await sequelize.query(
-    `SELECT ARRAY(
-       SELECT g.role FROM grants g
-       WHERE g.subject = :subject AND (
-         g.scope = 'instance'
-         OR (g.scope = 'organisation' AND g.scope_id = o.id))
-     ) AS roles
-     FROM organisations o WHERE o.id = :organisationId`,
+    `${HELD.replaceAll("##", where)} FROM organisations o WHERE o.id = :organisationId`,
     { replacements: { subject, organisationId } },
   );
-  return rows.length ? rows[0].roles : null;
+  return rows.length ? rows[0] : null;
 };
 
-// May this person take the action on this event (or organisation)? The
-// admin claim passes everything; otherwise the permission matrix reads
-// their grants. An unknown event or organisation is a 404.
-const can = async (user, action, { eventId, organisationId } = {}) => {
-  if (!ACTIONS[action]) throw new Error(`Unknown action '${action}'.`);
-  if (user.isAdmin) return true;
-
+// What the person holds on this event (or organisation): { roles,
+// actions }; the admin claim counts as the admin role. 404 when unknown.
+const held = async (user, { eventId, organisationId } = {}) => {
+  const claim = user.isAdmin ? ["admin"] : [];
   if (eventId) {
-    const roles = await eventRoles(user.id, Number(eventId));
-    if (roles === null) throw new AppError("Event not found.", 404);
-    return allows(roles, action);
+    const found = await heldOnEvent(user.id, Number(eventId));
+    if (found === null) throw new AppError("Event not found.", 404);
+    return { roles: [...claim, ...found.roles], actions: found.actions };
   }
   if (organisationId) {
-    const roles = await organisationRoles(user.id, Number(organisationId));
-    if (roles === null) throw new AppError("Organisation not found.", 404);
-    return allows(roles, action);
+    const found = await heldOnOrganisation(user.id, Number(organisationId));
+    if (found === null) throw new AppError("Organisation not found.", 404);
+    return { roles: [...claim, ...found.roles], actions: found.actions };
   }
-  return false;
+  return { roles: claim, actions: [] };
 };
+
+// May this person take the action (or see what it names) here?
+const can = async (user, action, context = {}) => allows(await held(user, context), action);
 
 // The events among `eventIds` (all in one organisation) where the person
 // may take the action: all of them for an admin or an owner, else those
-// their event roles allow. One query.
+// their tab director role or granted actions allow. One query.
 const eventsAllowing = async (user, action, organisationId, eventIds) => {
   if (eventIds.length === 0) return new Set();
   if (user.isAdmin) return new Set(eventIds);
@@ -189,16 +188,21 @@ const eventsAllowing = async (user, action, organisationId, eventIds) => {
         { scope: "event", scope_id: eventIds },
       ],
     },
-    attributes: ["scope", "scope_id", "role"],
+    attributes: ["scope", "scope_id", "role", "action"],
     raw: true,
   });
 
-  if (grants.some((g) => g.scope !== "event" && allows([g.role], action))) {
-    return new Set(eventIds);
+  const wide = grants.filter((g) => g.scope !== "event");
+  if (wide.some((g) => allows({ roles: [g.role] }, action))) return new Set(eventIds);
+
+  const byEvent = new Map();
+  for (const g of grants.filter((g) => g.scope === "event")) {
+    const h = byEvent.get(g.scope_id) || { roles: [], actions: [] };
+    if (g.role) h.roles.push(g.role);
+    if (g.action) h.actions.push(g.action);
+    byEvent.set(g.scope_id, h);
   }
-  return new Set(
-    grants.filter((g) => g.scope === "event" && allows([g.role], action)).map((g) => g.scope_id),
-  );
+  return new Set([...byEvent].filter(([, h]) => allows(h, action)).map(([id]) => id));
 };
 
 // Route guard: the action on the route's event (found from any of its
@@ -261,6 +265,7 @@ module.exports = {
   isAdmin,
   allow,
   allowChairOr,
+  held,
   can,
   eventsAllowing,
 };

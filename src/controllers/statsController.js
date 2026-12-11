@@ -188,7 +188,7 @@ const getSpeakerStats = async (req, res, next) => {
     const { eventId } = req.params;
     await requireEvent(eventId);
 
-    const isAuthorised = await can(req.user, "hidden.view", { eventId: Number(eventId) });
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     const rooms = await getFinalRooms(eventId, isAuthorised);
     const roomIds = rooms.map((r) => r.id);
@@ -263,7 +263,7 @@ const getTeamStats = async (req, res, next) => {
     const { eventId } = req.params;
     await requireEvent(eventId);
 
-    const isAuthorised = await can(req.user, "hidden.view", { eventId: Number(eventId) });
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     const rooms = await getFinalRooms(eventId, isAuthorised);
     const roomIds = rooms.map((r) => r.id);
@@ -332,7 +332,7 @@ const getAdjudicatorStats = async (req, res, next) => {
     const { eventId } = req.params;
     await requireEvent(eventId);
 
-    const isAuthorised = await can(req.user, "hidden.view", { eventId: Number(eventId) });
+    const isAuthorised = await can(req.user, "see.results", { eventId: Number(eventId) });
 
     const rooms = await getFinalRooms(eventId, isAuthorised);
     const roomIds = rooms.map((r) => r.id);
