@@ -17,7 +17,7 @@ const {
   Feedback,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Feedback API Endpoints", () => {
   let adminToken;

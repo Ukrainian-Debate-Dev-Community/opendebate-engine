@@ -5,7 +5,7 @@ const {
   User,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Admin API Endpoints", () => {
   let adminToken;

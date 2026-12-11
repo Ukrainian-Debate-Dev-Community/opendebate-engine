@@ -7,7 +7,7 @@ const {
   Event,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Organisation API Endpoints", () => {
   let adminToken;

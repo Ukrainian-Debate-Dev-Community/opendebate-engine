@@ -43,85 +43,6 @@ tags:
 
 paths:
   # ────────────────────────── users ──────────────────────────
-  /users/register:
-    post:
-      tags: [users]
-      summary: Register a new user
-      security: []
-      requestBody:
-        $ref: "#/components/requestBodies/Credentials"
-      responses:
-        "201":
-          $ref: "#/components/responses/AuthSuccess"
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /users/login:
-    post:
-      tags: [users]
-      summary: Log in (rate limited)
-      security: []
-      requestBody:
-        $ref: "#/components/requestBodies/Credentials"
-      responses:
-        "200":
-          $ref: "#/components/responses/AuthSuccess"
-        "401": { $ref: "#/components/responses/Unauthorized" }
-
-  /users/password:
-    put:
-      tags: [users]
-      summary: Change own password
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [oldPassword, newPassword]
-              properties:
-                oldPassword: { type: string }
-                newPassword: { type: string }
-      responses:
-        "200": { $ref: "#/components/responses/Success" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-
-  /users/username:
-    put:
-      tags: [users]
-      summary: Change own username
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [username]
-              properties:
-                username: { type: string }
-      responses:
-        "200": { $ref: "#/components/responses/Success" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /users:
-    delete:
-      tags: [users]
-      summary: Delete own account; event history stays, detached from it
-      description: >
-        Deletes the user row (204, no body). Every event participant row of
-        the user survives with `user_id` set to null and its display name
-        scrubbed to `deleted_user_<uuid>`, so rooms, scores and standings
-        keep their history. Every foreign key to users cascades or sets
-        null, so the anonymise-instead fallback (200 with a message) only
-        happens if a future reference blocks the delete.
-      responses:
-        "200": { $ref: "#/components/responses/Message" }
-        "204": { description: Account deleted; participations kept as guests }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-
   /users/events:
     get:
       tags: [users]
@@ -2054,6 +1975,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: >
+        A token the client signs with its Ed25519 key (alg EdDSA): iss = the
+        client id, aud = opendebate-engine, sub = the acting person's id in
+        the client, adm = the client's admin, iat and exp (at most 10
+        minutes). The engine keeps no accounts and mints no tokens.
 
   parameters:
     organisationId:

@@ -16,7 +16,7 @@ const {
   TeamMember,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 // An iron-person speaks twice for their team in one room. Both speeches
 // count for the team; only one counts for the speaker standings.

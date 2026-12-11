@@ -16,7 +16,7 @@ const {
   Score,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Standings API Endpoints", () => {
   let ownerToken;

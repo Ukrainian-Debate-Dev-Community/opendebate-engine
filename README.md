@@ -16,7 +16,7 @@ The OpenDebate engine: a RESTful API built with Node.js and Express to manage de
 - **Backend:** Node.js, Express.js
 - **Database:** PostgreSQL
 - **ORM:** Sequelize
-- **Security:** bcryptjs (password hashing), JSON Web Tokens (JWT) for secure authentication.
+- **Security:** the client's Ed25519-signed tokens (verified with node:crypto); roles and actions per event (`src/auth/permissions.js`).
 
 ## Local Setup & Installation
 
@@ -34,7 +34,7 @@ The OpenDebate engine: a RESTful API built with Node.js and Express to manage de
    ```
 
 3. **Environment Configuration:**
-   Copy the provided example environment file and fill in your local PostgreSQL credentials and JWT secrets:
+   Copy the provided example environment file and fill in your local PostgreSQL credentials and the client's public key and id:
 
    ```bash
    cp .env.example .env
@@ -59,7 +59,7 @@ The same names as in the other opendebate repos:
 | Command | Does |
 |---|---|
 | `make setup` | `npm ci` |
-| `make test` / `make test-all` | the Jest suite; needs PostgreSQL and the `DB_*` and `JWT_*` settings from `.env` |
+| `make test` / `make test-all` | the Jest suite; needs PostgreSQL and the `DB_*` settings from `.env` (tests make their own client key) |
 | `make lint` / `make fmt` | ESLint / ESLint with `--fix` |
 | `make build` | the production image as `opendebate-engine:local` (Docker needed) |
 | `make clean` | remove test coverage output |
@@ -68,21 +68,31 @@ The same names as in the other opendebate repos:
 
 ## Authentication
 
-The API utilises JSON Web Tokens (JWT) for stateless, secure authentication.
-For all protected routes, you must include your token in the request headers:
+One engine serves one client (an app such as cab). The engine keeps no
+accounts: the client signs people in and sends, with every request, a
+short-lived token signed with its Ed25519 private key. The engine holds
+only the public key (`ENGINE_CLIENT_PUBLIC_KEY`), so it can check tokens
+but never make one.
 
-- `Authorization: Bearer <your_jwt_token_here>`
+- `Authorization: Bearer <token>`, a JWT with header `{"alg": "EdDSA"}`
+  and claims `iss` (= `ENGINE_CLIENT_ID`), `aud` (`opendebate-engine`),
+  `sub` (the acting person's id in the client), `adm` (true for the
+  client's admins), `iat` and `exp` (at most 10 minutes later).
+- Anything else - another key or algorithm, a wrong issuer or audience,
+  no or a past expiry - is refused with 401.
+- What a person may do comes from grants (`/events/{id}/grants`) and the
+  rules in `src/auth/permissions.js`.
 
 ## API Documentation
 
 A full Postman collection containing all available endpoints, request bodies, and parameters is included in this repository.
 
 - Navigate to the `postman/` folder and import the `debates.postman_collection.json` file into Postman.
-  > Note: The collection is configured to automatically capture and apply the JWT Bearer token globally upon a successful login request.
+  > Note: the engine has no login; set the collection's Bearer token to one your client signed.
 
 ### Core Domain Routes
 
-- `/api/users` - User registration, authentication, profile management, and statistics.
+- `/api/users` - a person's events and statistics (by the client's user id).
 - `/api/holdings` - Management of workspaces (Academic Clubs or Personal Tournament spaces) and their Owners.
 - `/api/sessions` - Management of time-blocks (Evenings Meeting or Tournament Rounds).
 - `/api/sessions/:sessionId/*` - Nested routers handling domain-specific logic for `teams`, `waitlists`, `rooms`, and `motion`.

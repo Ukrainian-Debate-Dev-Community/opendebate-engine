@@ -10,7 +10,7 @@ const {
   Room,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Format API Endpoints", () => {
   let adminToken;

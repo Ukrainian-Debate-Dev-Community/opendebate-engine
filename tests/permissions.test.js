@@ -1,5 +1,5 @@
 const request = require("supertest");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 const app = require("../src/app");
 const { sequelize, User, Organisation, Event, Grant, EventParticipant } = require("../src/models");
 const { ACTIONS, allows, effectiveActions } = require("../src/auth/permissions");

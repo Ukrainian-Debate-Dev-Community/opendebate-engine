@@ -9,7 +9,7 @@ const {
   Format,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Participant Check-in API Endpoints", () => {
   let ownerToken;

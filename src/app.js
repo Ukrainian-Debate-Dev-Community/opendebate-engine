@@ -10,9 +10,10 @@ const AppError = require("./utils/AppError");
 const errorHandler = require("./middleware/errorHandler");
 const { apiLimiter } = require("./middleware/rateLimiter");
 
-// fail-fast on missing/weak JWT_SECRET so tokens are never signed with `undefined`
-if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-  throw new Error("JWT_SECRET missing or too short (≥32 chars required)");
+// fail fast without the client's key: the engine checks every token
+// against it (src/auth/clientToken.js) and can mint none itself
+if (!process.env.ENGINE_CLIENT_PUBLIC_KEY || !process.env.ENGINE_CLIENT_ID) {
+  throw new Error("ENGINE_CLIENT_PUBLIC_KEY and ENGINE_CLIENT_ID must be set.");
 }
 
 const app = express();

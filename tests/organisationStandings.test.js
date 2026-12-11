@@ -16,7 +16,7 @@ const {
   Score,
   Feedback,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 const sign = (id) =>
   jwt.sign({ id, isAdmin: false }, process.env.JWT_SECRET || "testsecret", {

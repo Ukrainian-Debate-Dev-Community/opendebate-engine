@@ -15,7 +15,7 @@ const {
   RoomSpeaker,
   Score,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 // GET /api/events/:id/state - one call for what a page needs: the event,
 // a round, its participants and that round's rooms, in the shapes of

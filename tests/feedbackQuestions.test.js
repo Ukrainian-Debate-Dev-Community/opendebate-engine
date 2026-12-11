@@ -15,7 +15,7 @@ const {
   RoomAdjudicator,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 // An event defines its feedback form; feedback answers it, and with
 // counting questions the score is the average of those answers.

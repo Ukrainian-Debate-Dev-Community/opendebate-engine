@@ -11,7 +11,7 @@ const {
   EventParticipant,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Archival Lifecycle", () => {
   let adminToken;

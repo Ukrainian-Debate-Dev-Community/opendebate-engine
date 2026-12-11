@@ -15,7 +15,7 @@ const {
   RoomSpeaker,
   Score,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Scoring and Stats API Endpoints", () => {
   let adminToken;

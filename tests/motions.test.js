@@ -8,7 +8,7 @@ const {
   Motion,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Motion API Endpoints", () => {
   let ownerToken;

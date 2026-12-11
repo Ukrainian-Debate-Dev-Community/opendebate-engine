@@ -8,7 +8,7 @@ const {
   EventParticipant,
   Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 const sign = (id, isAdmin) =>
   jwt.sign({ id, isAdmin }, process.env.JWT_SECRET || "testsecret", {

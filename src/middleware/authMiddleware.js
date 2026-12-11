@@ -1,7 +1,6 @@
-const jwt = require("jsonwebtoken");
+const { verifyClientToken, TokenError } = require("../auth/clientToken");
 const { Op } = require("sequelize");
 const {
-  User,
   Room,
   Round,
   Team,
@@ -15,45 +14,22 @@ const AppError = require("../utils/AppError");
 const { allows } = require("../auth/permissions");
 
 // base Authenticator
+// The person acting: the client's signed token says who (its subject,
+// the client's user id) and whether the client counts them an admin
+// (src/auth/clientToken.js). The engine keeps no accounts of its own.
 const verifyToken = async (req, res, next) => {
   try {
-    let token;
-    if (
-      req.headers.authorization &&
-      req.headers.authorization.startsWith("Bearer")
-    ) {
-      token = req.headers.authorization.split(" ")[1];
-    }
-
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : null;
     if (!token) {
-      throw new AppError(
-        "You are not logged in. Please provide a valid token.",
-        401,
-      );
+      throw new AppError("You are not logged in. Please provide a valid token.", 401);
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const currentUser = await User.findByPk(decoded.id);
-    if (!currentUser || currentUser.is_deleted) {
-      throw new AppError(
-        "The user belonging to this token no longer exists.",
-        401,
-      );
-    }
-
-    // trust the `isAdmin` claim from the token; admin grant/revoke must re-issue.
-    req.user = currentUser;
-    req.user.isAdmin = !!decoded.isAdmin;
-
+    const { subject, isAdmin } = verifyClientToken(token);
+    req.user = { id: subject, isAdmin };
     next();
   } catch (error) {
-    if (error.name === "TokenExpiredError") {
-      return next(new AppError("Session expired. Please log in again.", 401));
-    }
-    if (error.name === "JsonWebTokenError") {
-      return next(new AppError("Invalid authentication token.", 401));
-    }
+    if (error instanceof TokenError) return next(new AppError(error.message, 401));
     next(error);
   }
 };
