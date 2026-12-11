@@ -4,7 +4,6 @@ const {
   sequelize,
   User,
   Organisation,
-  Owner,
   Event,
   Round,
   Format,
@@ -16,8 +15,9 @@ const {
   RoomAdjudicator,
   Score,
   Feedback,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 const sign = (id) =>
   jwt.sign({ id, isAdmin: false }, process.env.JWT_SECRET || "testsecret", {
@@ -90,7 +90,7 @@ describe("Statistics API Endpoints", () => {
 
     const org = await Organisation.create({ name: "Stats Org" });
     orgId = org.id;
-    await Owner.create({ user_id: orgOwner.id, organisation_id: orgId });
+    await Grant.create({ subject: orgOwner.id, scope: "organisation", scope_id: orgId, role: "owner" });
 
     const event = await Event.create({
       organisation_id: orgId,

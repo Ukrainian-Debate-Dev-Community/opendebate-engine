@@ -3,9 +3,7 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Admin,
   Organisation,
-  Owner,
   Event,
   EventParticipant,
   Round,
@@ -17,8 +15,9 @@ const {
   RoomSpeaker,
   RoomAdjudicator,
   Feedback,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Feedback API Endpoints", () => {
   let adminToken;
@@ -49,7 +48,7 @@ describe("Feedback API Endpoints", () => {
       username: "admin_user",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: adminUser.id });
+    await Grant.create({ subject: adminUser.id, scope: "instance", role: "admin" });
     adminToken = jwt.sign(
       { id: adminUser.id, isAdmin: true },
       process.env.JWT_SECRET || "testsecret",
@@ -88,7 +87,7 @@ describe("Feedback API Endpoints", () => {
       type: "academic",
       status: "active",
     });
-    await Owner.create({ user_id: ownerId, organisation_id: targetOrg.id });
+    await Grant.create({ subject: ownerId, scope: "organisation", scope_id: targetOrg.id, role: "owner" });
 
     const targetEvent = await Event.create({
       organisation_id: targetOrg.id,
@@ -373,7 +372,7 @@ describe("Feedback API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
 

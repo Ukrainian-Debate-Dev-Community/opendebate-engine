@@ -1,7 +1,11 @@
 const request = require("supertest");
 const app = require("../src/app");
-const { sequelize, Admin, User } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const {
+  sequelize,
+  User,
+  Grant,
+} = require("../src/models");
+const jwt = require("./helpers/jwt");
 
 describe("Tournament Lifecycle Stress-Test", () => {
   let adminToken;
@@ -38,7 +42,7 @@ describe("Tournament Lifecycle Stress-Test", () => {
       username: "admin",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: adminUser.id });
+    await Grant.create({ subject: adminUser.id, scope: "instance", role: "admin" });
 
     adminToken = jwt.sign(
       { id: adminUser.id, isAdmin: true },
@@ -136,7 +140,6 @@ describe("Tournament Lifecycle Stress-Test", () => {
         .set("Authorization", `Bearer ${ownerToken}`)
         .send({
           name: "KPI 2026",
-          is_ranked: true,
         });
 
       expect(res.statusCode).toEqual(201);
@@ -434,22 +437,11 @@ describe("Tournament Lifecycle Stress-Test", () => {
 
   // Post-Tournament part (Identity Claim and Stats)
   describe("Account Generation, Identity Claim, and Analytics", () => {
-    it("should successfully register a new user on the platform", async () => {
-      const res = await request(app).post("/api/users/register").send({
-        username: "newby",
-        password: "hashedpassword123",
-      });
-
-      expect(res.statusCode).toEqual(201);
-
-      const loginRes = await request(app).post("/api/users/login").send({
-        username: "newby",
-        password: "hashedpassword123",
-      });
-
-      expect(loginRes.statusCode).toEqual(200);
-      newlyRegisteredToken = loginRes.body.token;
-      newlyRegisteredUserId = loginRes.body.data.id;
+    it("a newcomer signs in to the client, which signs their token", async () => {
+      // the client creates the person; the engine knows them by id only
+      const newby = await User.create({ username: "newby", password: "hashedpassword123" });
+      newlyRegisteredUserId = newby.id;
+      newlyRegisteredToken = jwt.sign({ id: newby.id, isAdmin: false });
     });
 
     it("should deny identity claim with an invalid token", async () => {

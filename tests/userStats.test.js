@@ -15,7 +15,7 @@ const {
   RoomSpeaker,
   Score,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 // GET /api/users/:id/stats counts the person's own speeches only: hidden
 // rounds stay out, an iron-person's second speech is the team's, and

@@ -3,11 +3,10 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Admin,
   Organisation,
-  Owner,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Owner API Endpoints", () => {
   let adminToken;
@@ -26,7 +25,7 @@ describe("Owner API Endpoints", () => {
       username: "admin_user",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: adminUser.id });
+    await Grant.create({ subject: adminUser.id, scope: "instance", role: "admin" });
 
     adminToken = jwt.sign(
       { id: adminUser.id, isAdmin: true },
@@ -72,10 +71,7 @@ describe("Owner API Endpoints", () => {
     });
     orgId = org.id;
 
-    await Owner.create({
-      user_id: initialOwnerId,
-      organisation_id: orgId,
-    });
+    await Grant.create({ subject: initialOwnerId, scope: "organisation", scope_id: orgId, role: "owner" });
   });
 
   afterAll(async () => {
@@ -84,10 +80,16 @@ describe("Owner API Endpoints", () => {
 
   // POST part
   describe("POST /api/organisations/:organisationId/owners", () => {
-    it("should allow an existing Owner to add a new owner", async () => {
-      const res = await request(app)
+    it("owners are an admin's to give: an existing Owner cannot, an Admin can", async () => {
+      const refused = await request(app)
         .post(`/api/organisations/${orgId}/owners`)
         .set("Authorization", `Bearer ${ownerToken}`)
+        .send({ targetUserId });
+      expect(refused.statusCode).toEqual(403);
+
+      const res = await request(app)
+        .post(`/api/organisations/${orgId}/owners`)
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({ targetUserId });
 
       expect(res.statusCode).toEqual(201);
@@ -113,7 +115,7 @@ describe("Owner API Endpoints", () => {
     it("should return 400 if the targetUserId is missing", async () => {
       const res = await request(app)
         .post(`/api/organisations/${orgId}/owners`)
-        .set("Authorization", `Bearer ${ownerToken}`)
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({});
 
       expect(res.statusCode).toEqual(400);
@@ -123,7 +125,7 @@ describe("Owner API Endpoints", () => {
     it("should return 400 if the user is already an owner", async () => {
       const res = await request(app)
         .post(`/api/organisations/${orgId}/owners`)
-        .set("Authorization", `Bearer ${ownerToken}`)
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({ targetUserId });
 
       expect(res.statusCode).toEqual(400);
@@ -135,7 +137,7 @@ describe("Owner API Endpoints", () => {
     it("should return 404 if the target user does not exist", async () => {
       const res = await request(app)
         .post(`/api/organisations/${orgId}/owners`)
-        .set("Authorization", `Bearer ${ownerToken}`)
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({ targetUserId: 999999 });
 
       expect(res.statusCode).toEqual(404);
@@ -152,7 +154,7 @@ describe("Owner API Endpoints", () => {
 
       const res = await request(app)
         .post(`/api/organisations/${orgId}/owners`)
-        .set("Authorization", `Bearer ${ownerToken}`)
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({ targetUserId: deletedUser.id });
 
       expect(res.statusCode).toEqual(404);
@@ -167,7 +169,7 @@ describe("Owner API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /Only an Owner of this organisation can perform this action/i,
+        /Admin required/i,
       );
     });
   });
@@ -206,13 +208,13 @@ describe("Owner API Endpoints", () => {
     });
 
     it("should return 404 for a non-owner even when one owner is left", async () => {
-      const remainingOwners = await Owner.findAll({
-        where: { organisation_id: orgId },
+      const remainingOwners = await Grant.findAll({
+        where: { scope: "organisation", scope_id: orgId, role: "owner" },
       });
 
       for (let owner of remainingOwners) {
-        if (owner.user_id !== initialOwnerId) {
-          await Owner.destroy({ where: { user_id: owner.user_id } });
+        if (owner.subject !== initialOwnerId) {
+          await Grant.destroy({ where: { scope: "organisation", scope_id: orgId, subject: owner.subject } });
         }
       }
 
@@ -228,13 +230,13 @@ describe("Owner API Endpoints", () => {
 
     it("should prevent an Admin from removing the last remaining owner", async () => {
       // force deletion of all owners except the initial one
-      const remainingOwners = await Owner.findAll({
-        where: { organisation_id: orgId },
+      const remainingOwners = await Grant.findAll({
+        where: { scope: "organisation", scope_id: orgId, role: "owner" },
       });
 
       for (let owner of remainingOwners) {
-        if (owner.user_id !== initialOwnerId) {
-          await Owner.destroy({ where: { user_id: owner.user_id } });
+        if (owner.subject !== initialOwnerId) {
+          await Grant.destroy({ where: { scope: "organisation", scope_id: orgId, subject: owner.subject } });
         }
       }
 

@@ -1,20 +1,20 @@
 const express = require("express");
 const router = express.Router({ mergeParams: true });
 const feedbackQuestionController = require("../controllers/feedbackQuestionController");
-const { restrictToOwnOrg } = require("../middleware/authMiddleware");
+const { allow } = require("../middleware/authMiddleware");
 
 // inherited path /api/events/:eventId/feedback-questions
 // anyone signed in reads the form; the event's owners/organisers edit it
 router.get("/", feedbackQuestionController.getQuestions);
-router.post("/", restrictToOwnOrg, feedbackQuestionController.createQuestion);
+router.post("/", allow("feedback.manage"), feedbackQuestionController.createQuestion);
 router.patch(
   "/:questionId",
-  restrictToOwnOrg,
+  allow("feedback.manage"),
   feedbackQuestionController.updateQuestion,
 );
 router.delete(
   "/:questionId",
-  restrictToOwnOrg,
+  allow("feedback.manage"),
   feedbackQuestionController.deleteQuestion,
 );
 

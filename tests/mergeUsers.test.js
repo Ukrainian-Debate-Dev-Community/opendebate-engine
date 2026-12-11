@@ -3,13 +3,12 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Admin,
-  Owner,
   Organisation,
   Event,
   EventParticipant,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 const sign = (id, isAdmin) =>
   jwt.sign({ id, isAdmin }, process.env.JWT_SECRET || "testsecret", {
@@ -45,7 +44,7 @@ describe("POST /api/admins/merge", () => {
     await sequelize.sync({ force: true });
 
     const admin = await user("merge_admin");
-    await Admin.create({ user_id: admin.id });
+    await Grant.create({ subject: admin.id, scope: "instance", role: "admin" });
     adminToken = sign(admin.id, true);
 
     const regular = await user("merge_regular");
@@ -132,7 +131,7 @@ describe("POST /api/admins/merge", () => {
   it("refuses a source that holds roles beyond participations", async () => {
     const owner = await user("owner_source");
     const account = await user("owner_target");
-    await Owner.create({ user_id: owner.id, organisation_id: org.id });
+    await Grant.create({ subject: owner.id, scope: "organisation", scope_id: org.id, role: "owner" });
 
     const res = await merge({
       sourceUserId: owner.id,

@@ -15,7 +15,7 @@ const {
   RoomSpeaker,
   Score,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Scoring and Stats API Endpoints", () => {
   let adminToken;
@@ -320,7 +320,7 @@ describe("Scoring and Stats API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /Unauthorised: Only the designated Chair \(or an Owner\/Organiser\) can perform this action/i,
+        /Only the room's chair, or a role that allows it/i,
       );
     });
 

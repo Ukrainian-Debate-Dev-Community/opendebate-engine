@@ -18,12 +18,10 @@ const sequelize = new Sequelize({
 
 const models = {
   User: require("./User")(sequelize),
-  Admin: require("./Admin")(sequelize),
   Organisation: require("./Organisation")(sequelize),
-  Owner: require("./Owner")(sequelize),
+  Grant: require("./Grant")(sequelize),
   Format: require("./Format")(sequelize),
   Event: require("./Event")(sequelize),
-  Organizer: require("./Organizer")(sequelize),
   EventParticipant: require("./EventParticipant")(sequelize),
   Round: require("./Round")(sequelize),
   Motion: require("./Motion")(sequelize),

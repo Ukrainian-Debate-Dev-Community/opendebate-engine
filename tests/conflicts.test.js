@@ -4,13 +4,13 @@ const {
   sequelize,
   User,
   Organisation,
-  Owner,
   Event,
   EventParticipant,
   Team,
   Conflict,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Conflict API Endpoints", () => {
   let ownerToken;
@@ -50,7 +50,7 @@ describe("Conflict API Endpoints", () => {
     );
 
     const org = await Organisation.create({ name: "Conflict Test Org" });
-    await Owner.create({ user_id: orgOwner.id, organisation_id: org.id });
+    await Grant.create({ subject: orgOwner.id, scope: "organisation", scope_id: org.id, role: "owner" });
 
     const event = await Event.create({
       organisation_id: org.id,

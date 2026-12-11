@@ -4,7 +4,6 @@ const {
   sequelize,
   User,
   Organisation,
-  Owner,
   Event,
   EventParticipant,
   Round,
@@ -13,8 +12,9 @@ const {
   Room,
   RoomAdjudicator,
   Format,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Event Participant API Endpoints", () => {
   let ownerToken;
@@ -77,10 +77,7 @@ describe("Event Participant API Endpoints", () => {
     });
     targetOrgId = targetOrg.id;
 
-    await Owner.create({
-      user_id: ownerId,
-      organisation_id: targetOrgId,
-    });
+    await Grant.create({ subject: ownerId, scope: "organisation", scope_id: targetOrgId, role: "owner" });
 
     // create Event
     const targetEvent = await Event.create({
@@ -377,7 +374,7 @@ describe("Event Participant API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
   });
@@ -414,7 +411,7 @@ describe("Event Participant API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
 
@@ -530,7 +527,7 @@ describe("Event Participant API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
 

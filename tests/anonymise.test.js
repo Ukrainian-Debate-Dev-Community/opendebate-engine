@@ -3,7 +3,6 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Admin,
   Organisation,
   Event,
   Round,
@@ -13,15 +12,15 @@ const {
   Room,
   RoomTeam,
   RoomSpeaker,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Admin User Anonymisation", () => {
   let adminToken;
   let regularToken;
 
   let targetUserId;
-  let targetToken;
   let participantId;
   let roomSpeakerId;
 
@@ -32,7 +31,7 @@ describe("Admin User Anonymisation", () => {
       username: "anon_admin",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: adminUser.id });
+    await Grant.create({ subject: adminUser.id, scope: "instance", role: "admin" });
     adminToken = jwt.sign(
       { id: adminUser.id, isAdmin: true },
       process.env.JWT_SECRET || "testsecret",
@@ -54,11 +53,6 @@ describe("Admin User Anonymisation", () => {
       password: "hashedpassword123",
     });
     targetUserId = targetUser.id;
-    targetToken = jwt.sign(
-      { id: targetUser.id, isAdmin: false },
-      process.env.JWT_SECRET || "testsecret",
-      { expiresIn: "1h" },
-    );
 
     // build debate history for the target user
     const org = await Organisation.create({ name: "Anon Org" });
@@ -111,50 +105,6 @@ describe("Admin User Anonymisation", () => {
 
   afterAll(async () => {
     await sequelize.close();
-  });
-
-  describe("DELETE /api/users (self) - anonymising fallback", () => {
-    it("scrubs participant display names when history blocks hard delete", async () => {
-      // its own user with history, so the FK fallback path runs
-      const selfUser = await User.create({
-        username: "self_deleter",
-        password: "hashedpassword123",
-      });
-      const selfToken = jwt.sign(
-        { id: selfUser.id, isAdmin: false },
-        process.env.JWT_SECRET || "testsecret",
-        { expiresIn: "1h" },
-      );
-      const org2 = await Organisation.create({ name: "Self Org" });
-      const event2 = await Event.create({
-        organisation_id: org2.id,
-        name: "Self Event",
-        status: "completed",
-      });
-      const selfParticipant = await EventParticipant.create({
-        event_id: event2.id,
-        user_id: selfUser.id,
-        display_name: "Self Real Name",
-        role: "speaker",
-      });
-
-      const res = await request(app)
-        .delete(`/api/users`)
-        .set("Authorization", `Bearer ${selfToken}`);
-
-      // participant-only users hard-delete (their FK is SET NULL), but
-      // the display name must be scrubbed regardless
-      expect(res.statusCode).toEqual(204);
-
-      const freshUser = await User.findByPk(selfUser.id);
-      expect(freshUser).toBeNull();
-
-      const freshParticipant = await EventParticipant.findByPk(
-        selfParticipant.id,
-      );
-      expect(freshParticipant.display_name).toMatch(/^deleted_user_/);
-      expect(freshParticipant.user_id).toBeNull();
-    });
   });
 
   describe("POST /api/admins/anonymise", () => {
@@ -211,14 +161,6 @@ describe("Admin User Anonymisation", () => {
       const roomSpeaker = await RoomSpeaker.findByPk(roomSpeakerId);
       expect(roomSpeaker).not.toBeNull();
       expect(roomSpeaker.rank).toBe(1);
-    });
-
-    it("should block the anonymised user from authenticating", async () => {
-      const res = await request(app)
-        .get("/api/users/events")
-        .set("Authorization", `Bearer ${targetToken}`);
-
-      expect(res.statusCode).toEqual(401);
     });
 
     it("should return 409 when anonymising an already anonymised user", async () => {

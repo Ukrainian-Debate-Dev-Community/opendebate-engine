@@ -51,19 +51,8 @@ const apiLimiter = createLimiter({
   },
 });
 
-// tighter cap on login to slow brute-force; relies on `trust proxy` for real client IP.
-const loginLimiter = createLimiter({
-  windowMs: envInt("RATE_LIMIT_WINDOW_MS", DEFAULT_WINDOW_MS),
-  max: 10,
-  message: {
-    status: "fail",
-    message: "Too many login attempts. Please try again in 15 minutes.",
-  },
-});
-
 module.exports = {
   apiLimiter,
-  loginLimiter,
   createLimiter,
   isInternalIp,
   skipInternal,

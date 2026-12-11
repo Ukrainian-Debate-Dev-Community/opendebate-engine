@@ -3,12 +3,11 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Admin,
   Organisation,
-  Owner,
   Event,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Organisation API Endpoints", () => {
   let adminToken;
@@ -30,7 +29,7 @@ describe("Organisation API Endpoints", () => {
       username: "admin_user",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: adminUser.id });
+    await Grant.create({ subject: adminUser.id, scope: "instance", role: "admin" });
     adminId = adminUser.id;
 
     adminToken = jwt.sign(
@@ -72,10 +71,7 @@ describe("Organisation API Endpoints", () => {
     });
     softDeleteOrgId = softDeleteOrg.id;
 
-    await Owner.create({
-      user_id: adminId,
-      organisation_id: softDeleteOrgId,
-    });
+    await Grant.create({ subject: adminId, scope: "organisation", scope_id: softDeleteOrgId, role: "owner" });
 
     await Event.create({
       organisation_id: softDeleteOrgId,
@@ -107,8 +103,8 @@ describe("Organisation API Endpoints", () => {
       standardOrgId = res.body.data.id; // save for subsequent tests
 
       // verify assigned owner in the DB
-      const ownerRecord = await Owner.findOne({
-        where: { user_id: ownerId, organisation_id: standardOrgId },
+      const ownerRecord = await Grant.findOne({
+        where: { subject: ownerId, scope: "organisation", scope_id: standardOrgId, role: "owner" },
       });
       expect(ownerRecord).not.toBeNull();
     });
@@ -276,7 +272,7 @@ describe("Organisation API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /Only an Owner of this organisation can perform this action/i,
+        /Your role here does not allow this/i,
       );
     });
 

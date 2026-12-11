@@ -4,7 +4,6 @@ const {
   sequelize,
   User,
   Organisation,
-  Owner,
   Event,
   Round,
   Format,
@@ -14,8 +13,9 @@ const {
   Room,
   RoomTeam,
   RoomAdjudicator,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 // An event defines its feedback form; feedback answers it, and with
 // counting questions the score is the average of those answers.
@@ -118,7 +118,7 @@ describe("Feedback questions", () => {
     randomToken = token(random);
 
     const org = await Organisation.create({ name: "Form Org" });
-    await Owner.create({ user_id: owner.id, organisation_id: org.id });
+    await Grant.create({ subject: owner.id, scope: "organisation", scope_id: org.id, role: "owner" });
     const format = await Format.create({
       name: "British Parliamentary",
       code: "BPFQ",

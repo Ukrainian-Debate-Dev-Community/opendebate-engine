@@ -4,11 +4,11 @@ const {
   sequelize,
   User,
   Organisation,
-  Owner,
   Event,
   Motion,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Motion API Endpoints", () => {
   let ownerToken;
@@ -52,10 +52,7 @@ describe("Motion API Endpoints", () => {
     });
     orgId = org.id;
 
-    await Owner.create({
-      user_id: orgOwner.id,
-      organisation_id: orgId,
-    });
+    await Grant.create({ subject: orgOwner.id, scope: "organisation", scope_id: orgId, role: "owner" });
 
     const event = await Event.create({
       organisation_id: orgId,
@@ -176,7 +173,7 @@ describe("Motion API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
   });
@@ -345,7 +342,7 @@ describe("Motion API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
   });
@@ -359,7 +356,7 @@ describe("Motion API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
 

@@ -3,14 +3,12 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Admin,
   Organisation,
-  Owner,
   Event,
   Round,
-  Organizer,
+  Grant,
 } = require("../src/models");
-const jwt = require("jsonwebtoken");
+const jwt = require("./helpers/jwt");
 
 describe("Event API Endpoints", () => {
   let adminToken;
@@ -38,7 +36,7 @@ describe("Event API Endpoints", () => {
       username: "admin_user",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: adminUser.id });
+    await Grant.create({ subject: adminUser.id, scope: "instance", role: "admin" });
 
     adminToken = jwt.sign(
       { id: adminUser.id, isAdmin: true },
@@ -105,10 +103,7 @@ describe("Event API Endpoints", () => {
     });
     targetOrgId = targetOrg.id;
 
-    await Owner.create({
-      user_id: ownerId,
-      organisation_id: targetOrgId,
-    });
+    await Grant.create({ subject: ownerId, scope: "organisation", scope_id: targetOrgId, role: "owner" });
 
     // pre-create an Organisation for the secondary owner
     const otherOrg = await Organisation.create({
@@ -118,10 +113,7 @@ describe("Event API Endpoints", () => {
     });
     otherOrgId = otherOrg.id;
 
-    await Owner.create({
-      user_id: unauthorizedOwnerId,
-      organisation_id: otherOrgId,
-    });
+    await Grant.create({ subject: unauthorizedOwnerId, scope: "organisation", scope_id: otherOrgId, role: "owner" });
 
     // create an Event with a child Round
     const softDeleteEvent = await Event.create({
@@ -132,10 +124,7 @@ describe("Event API Endpoints", () => {
     softDeleteEventId = softDeleteEvent.id;
 
     // assign the Organizer to this event
-    await Organizer.create({
-      user_id: organizerId,
-      event_id: softDeleteEventId,
-    });
+    await Grant.create({ subject: organizerId, scope: "event", scope_id: softDeleteEventId, role: "organiser" });
 
     await Round.create({
       event_id: softDeleteEventId,
@@ -159,16 +148,50 @@ describe("Event API Endpoints", () => {
           name: "KPI 2026",
           start_date: "2026-06-01",
           end_date: "2026-06-03",
-          is_ranked: true,
         });
 
       expect(res.statusCode).toEqual(201);
       expect(res.body.status).toBe("success");
       expect(res.body.data.name).toBe("KPI 2026");
       expect(res.body.data.status).toBe("scheduled");
-      expect(res.body.data.is_ranked).toBe(true);
+      expect(res.body.data.is_ranked).toBe(false);
 
       standardEventId = res.body.data.id; // save for subsequent tests
+    });
+
+    it("rating an event is an admin's decision: an owner cannot, an admin can", async () => {
+      const refused = await request(app)
+        .post(`/api/events/${targetOrgId}`)
+        .set("Authorization", `Bearer ${ownerToken}`)
+        .send({ name: "Self-rated", is_ranked: true });
+      expect(refused.statusCode).toEqual(403);
+      expect(refused.body.message).toMatch(/Only an admin can set whether an event is rated/i);
+
+      const rerate = await request(app)
+        .put(`/api/events/${standardEventId}`)
+        .set("Authorization", `Bearer ${ownerToken}`)
+        .send({ is_ranked: true });
+      expect(rerate.statusCode).toEqual(403);
+
+      const rated = await request(app)
+        .put(`/api/events/${standardEventId}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ is_ranked: true });
+      expect(rated.statusCode).toEqual(200);
+      expect(rated.body.data.is_ranked).toBe(true);
+
+      // the owner may still edit the rest, sending the rating unchanged
+      const renamed = await request(app)
+        .put(`/api/events/${standardEventId}`)
+        .set("Authorization", `Bearer ${ownerToken}`)
+        .send({ name: "KPI 2026", is_ranked: true });
+      expect(renamed.statusCode).toEqual(200);
+
+      // back to unrated, by the admin, for the tests below
+      await request(app)
+        .put(`/api/events/${standardEventId}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ is_ranked: false });
     });
 
     it("should return 400 if the event name is missing", async () => {
@@ -189,7 +212,7 @@ describe("Event API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /Only an Owner of this organisation can perform this action/i,
+        /Your role here does not allow this/i,
       );
     });
 
@@ -201,7 +224,7 @@ describe("Event API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /Only an Owner of this organisation can perform this action/i,
+        /Your role here does not allow this/i,
       );
     });
   });
@@ -336,7 +359,9 @@ describe("Event API Endpoints", () => {
 
       expect((await send({ format: "NOPE" })).statusCode).toEqual(400);
 
-      const { Format } = require("../src/models");
+      const {
+  Format,
+} = require("../src/models");
       const format = await Format.create({
         name: "Kind Test Format",
         code: "KTF",
@@ -371,7 +396,7 @@ describe("Event API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
 
@@ -395,7 +420,7 @@ describe("Event API Endpoints", () => {
 
       expect(res.statusCode).toEqual(403);
       expect(res.body.message).toMatch(
-        /You do not have Organiser or Owner privileges for this event/i,
+        /Your role here does not allow this/i,
       );
     });
 
