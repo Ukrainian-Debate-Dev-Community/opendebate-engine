@@ -20,7 +20,7 @@ const {
 } = require("../utils/feedbackForm");
 const { paginate } = require("../utils/pagination");
 const { destroyOrArchive, restoreRecord } = require("../utils/lifecycle");
-const { hasEventPrivilege } = require("../middleware/authMiddleware");
+const { can } = require("../middleware/authMiddleware");
 
 const submitFeedback = async (req, res, next) => {
   const transaction = await sequelize.transaction();
@@ -233,11 +233,7 @@ const getEventFeedback = async (req, res, next) => {
   try {
     const eventId = req.params.eventId;
 
-    const isAuthorised = await hasEventPrivilege(
-      req.user.id,
-      req.user.isAdmin,
-      Number(eventId),
-    );
+    const isAuthorised = await can(req.user, "feedback.manage", { eventId: Number(eventId) });
     if (!isAuthorised) {
       throw new AppError(
         "Only tournament Organisers can view all feedback records.",

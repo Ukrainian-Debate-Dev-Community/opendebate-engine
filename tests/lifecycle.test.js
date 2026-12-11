@@ -1,6 +1,10 @@
 const request = require("supertest");
 const app = require("../src/app");
-const { sequelize, Admin, User } = require("../src/models");
+const {
+  sequelize,
+  User,
+  Grant,
+} = require("../src/models");
 const jwt = require("jsonwebtoken");
 
 describe("Tournament Lifecycle Stress-Test", () => {
@@ -38,7 +42,7 @@ describe("Tournament Lifecycle Stress-Test", () => {
       username: "admin",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: adminUser.id });
+    await Grant.create({ subject: adminUser.id, scope: "instance", role: "admin" });
 
     adminToken = jwt.sign(
       { id: adminUser.id, isAdmin: true },
@@ -136,7 +140,6 @@ describe("Tournament Lifecycle Stress-Test", () => {
         .set("Authorization", `Bearer ${ownerToken}`)
         .send({
           name: "KPI 2026",
-          is_ranked: true,
         });
 
       expect(res.statusCode).toEqual(201);

@@ -5,6 +5,14 @@ const { paginate } = require("../utils/pagination");
 const { destroyOrArchive, restoreRecord } = require("../utils/lifecycle");
 const { roundRooms } = require("../utils/roundRooms");
 
+// rating an event (is_ranked) is an admin's decision, never the event's own
+const requireAdminToRate = async (user) => {
+  const { isAdmin } = require("../middleware/authMiddleware");
+  if (!(await isAdmin(user))) {
+    throw new AppError("Only an admin can set whether an event is rated (is_ranked).", 403);
+  }
+};
+
 // a format from a request body by its code (BP, AUS, ...): its id, else 400
 const formatIdOf = async (code) => {
   const format = await Format.findOne({ where: { code: String(code) } });
@@ -14,14 +22,20 @@ const formatIdOf = async (code) => {
 
 const checkEventAccess = async (req, res, next) => {
   try {
-    const eventId = req.params.eventId;
-    const userId = req.user.id;
-    const isAdmin = req.user.isAdmin;
+    // what the person holds here: roles, and every action they may take
+    const { held } = require("../middleware/authMiddleware");
+    const { effectiveActions } = require("../auth/permissions");
+    const holding = await held(req.user, { eventId: req.params.eventId });
+    const actions = effectiveActions(holding);
 
-    const { hasEventPrivilege } = require("../middleware/authMiddleware");
-    const isPrivileged = await hasEventPrivilege(userId, isAdmin, eventId);
-
-    res.status(200).json({ status: "success", data: { isPrivileged } });
+    res.status(200).json({
+      status: "success",
+      data: {
+        isPrivileged: holding.roles.length > 0 || actions.length > 0,
+        roles: holding.roles,
+        actions,
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -31,6 +45,7 @@ const createEvent = async (req, res, next) => {
   try {
     const { name, start_date, end_date, is_ranked, format } = req.body;
     const organisation_id = req.params.organisationId;
+    if (is_ranked) await requireAdminToRate(req.user);
 
     if (!name || !organisation_id) {
       throw new AppError("Please provide a name and an organisation_id.", 400);
@@ -146,7 +161,10 @@ const updateEvent = async (req, res, next) => {
     event.start_date = start_date !== undefined ? start_date : event.start_date;
     event.end_date = end_date !== undefined ? end_date : event.end_date;
     if (status) event.status = status;
-    if (is_ranked !== undefined) event.is_ranked = is_ranked;
+    if (is_ranked !== undefined && Boolean(is_ranked) !== event.is_ranked) {
+      await requireAdminToRate(req.user);
+      event.is_ranked = is_ranked;
+    }
     if (format !== undefined) event.format_id = format === null ? null : await formatIdOf(format);
 
     await event.save();

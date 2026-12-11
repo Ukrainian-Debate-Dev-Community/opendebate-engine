@@ -1,9 +1,7 @@
 const crypto = require("crypto");
 const { Op } = require("sequelize");
 const {
-  Admin,
-  Owner,
-  Organizer,
+  Grant,
   User,
   EventParticipant,
   sequelize,
@@ -24,14 +22,12 @@ const grantAdmin = async (req, res, next) => {
       throw new AppError("User not found or is deleted.", 404);
     }
 
-    const existingAdmin = await Admin.findOne({
-      where: { user_id: targetUserId },
-    });
-    if (existingAdmin) {
+    const admin = { subject: targetUserId, scope: "instance", role: "admin" };
+    if (await Grant.findOne({ where: admin })) {
       throw new AppError("This user is already an Admin.", 400);
     }
 
-    await Admin.create({ user_id: targetUserId });
+    await Grant.create(admin);
 
     res.status(200).json({
       status: "success",
@@ -133,13 +129,10 @@ const mergeUser = async (req, res, next) => {
       if (!target || target.is_deleted)
         throw new AppError("Target user not found.", 404);
 
-      let ties = 0;
-      for (const model of [Admin, Owner, Organizer]) {
-        ties += await model.count({
-          where: { user_id: source.id },
-          transaction: t,
-        });
-      }
+      const ties = await Grant.count({
+        where: { subject: source.id },
+        transaction: t,
+      });
       if (ties > 0) {
         throw new AppError(
           "The source user holds roles beyond participations and cannot be merged.",

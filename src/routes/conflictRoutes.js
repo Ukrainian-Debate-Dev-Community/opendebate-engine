@@ -3,11 +3,11 @@ const router = express.Router({ mergeParams: true });
 const conflictController = require("../controllers/conflictController");
 const {
   verifyToken,
-  restrictToOwnOrg,
+  allow,
 } = require("../middleware/authMiddleware");
 
 router.use(verifyToken);
-router.use(restrictToOwnOrg);
+router.use(allow("participants.manage"));
 
 router.route("/").get(conflictController.getEventConflicts);
 router.route("/").post(conflictController.createConflict);

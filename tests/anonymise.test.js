@@ -3,7 +3,6 @@ const app = require("../src/app");
 const {
   sequelize,
   User,
-  Admin,
   Organisation,
   Event,
   Round,
@@ -13,6 +12,7 @@ const {
   Room,
   RoomTeam,
   RoomSpeaker,
+  Grant,
 } = require("../src/models");
 const jwt = require("jsonwebtoken");
 
@@ -32,7 +32,7 @@ describe("Admin User Anonymisation", () => {
       username: "anon_admin",
       password: "hashedpassword123",
     });
-    await Admin.create({ user_id: adminUser.id });
+    await Grant.create({ subject: adminUser.id, scope: "instance", role: "admin" });
     adminToken = jwt.sign(
       { id: adminUser.id, isAdmin: true },
       process.env.JWT_SECRET || "testsecret",

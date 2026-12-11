@@ -1,7 +1,7 @@
 const { Motion, Event } = require("../models");
 const AppError = require("../utils/AppError");
 const { paginate } = require("../utils/pagination");
-const { hasEventPrivilege } = require("../middleware/authMiddleware");
+const { can } = require("../middleware/authMiddleware");
 const { destroyOrArchive, restoreRecord } = require("../utils/lifecycle");
 const { checkMotionKeyword } = require("../utils/motionKeyword");
 
@@ -50,11 +50,7 @@ const getMotions = async (req, res, next) => {
 
     // reuse shared privilege check instead of re-implementing owner/organiser
     // climbing here. Admin/owner/organiser see unreleased motions in full.
-    const isAuthorisedViewer = await hasEventPrivilege(
-      req.user.id,
-      req.user.isAdmin,
-      Number(eventId),
-    );
+    const isAuthorisedViewer = await can(req.user, "see.motions", { eventId: Number(eventId) });
 
     const processedMotions = motions.map((motion) => {
       if (motion.is_released || isAuthorisedViewer) {
@@ -89,11 +85,7 @@ const getMotionById = async (req, res, next) => {
       return res.status(200).json({ status: "success", data: motion });
     }
 
-    const isAuthorisedViewer = await hasEventPrivilege(
-      req.user.id,
-      req.user.isAdmin,
-      Number(eventId),
-    );
+    const isAuthorisedViewer = await can(req.user, "see.motions", { eventId: Number(eventId) });
 
     if (isAuthorisedViewer) {
       return res.status(200).json({ status: "success", data: motion });

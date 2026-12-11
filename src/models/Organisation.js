@@ -30,11 +30,13 @@ module.exports = (sequelize) => {
   );
 
   Organisation.associate = (models) => {
+    // its owners: the owner grants on it
     Organisation.belongsToMany(models.User, {
-      through: models.Owner,
+      through: { model: models.Grant, scope: { scope: "organisation", role: "owner" }, unique: false },
       as: "Owners",
-      foreignKey: "organisation_id",
-      otherKey: "user_id",
+      foreignKey: "scope_id",
+      otherKey: "subject",
+      constraints: false,
     });
     Organisation.hasMany(models.Event, {
       foreignKey: "organisation_id",
